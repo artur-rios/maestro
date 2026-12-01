@@ -11,7 +11,7 @@
 # release's assets on GitHub (the asset's digest).
 
 # renovate: datasource=github-releases depName=PowerShell/PowerShell
-POWERSHELL_VERSION=7.6.8
+POWERSHELL_VERSION=7.7.0
 POWERSHELL_SHA256=59112e38ad83350e4f6dc0195953c66b5926792f300ca2e7691b8242e7a16e7f
 
 ensure_pwsh() {
