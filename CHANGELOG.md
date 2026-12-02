@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Maestro is built with Flutter 3.50.1 (Dart 3.14.0), from 3.50.0.
+
 ## [0.1.1] - 2026-11-14
 
 ### Changed
