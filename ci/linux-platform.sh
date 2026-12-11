@@ -33,8 +33,8 @@ xvfb-run -a flutter test integration_test/projects/git_project_validation_integr
 xvfb-run -a flutter test integration_test/projects/project_lifecycle_non_ownership_integration_test.dart -d linux
 xvfb-run -a flutter test integration_test/workflows/workflow_design_persistence_integration_test.dart -d linux
 xvfb-run -a flutter test integration_test/workflows/step_agent_process_integration_test.dart -d linux
-flutter build linux --release
 
+# The release build: package_linux.sh makes it (the version stamped in) and packages it, so it is not built twice.
 ensure_appimagetool
 bash tooling/packaging/package_linux.sh 0.1.0 0.1.0 0.1.0
 bash tooling/smoke/linux_install_update.sh dist/maestro-linux-x64.AppImage dist/maestro-linux-amd64.deb
