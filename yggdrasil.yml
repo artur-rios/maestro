@@ -18,9 +18,48 @@ checks:
   analyze-test:                          # generated code, format, architecture and workflow gates, analyze, tests
     image: ghcr.io/cirruslabs/flutter:3.44.0@sha256:46691e311715845de03a3ba4753a475476936805b29431b1f00f1816981033f8
     run: ci/analyze-test.sh
+    # Skipped only for the design notes nothing reads: docs/superpowers, docs/initial and .superpowers. The tests read
+    # files all over the repository (README.md, docs/requirements, docs/development, .github/workflows, the runners
+    # under linux/ and windows/, tooling/), so everything else is listed, every root file included.
+    paths:
+      - "*"
+      - "lib/**"
+      - "test/**"
+      - "integration_test/**"
+      - "test_support/**"
+      - "tooling/**"
+      - "ci/**"
+      - "assets/**"
+      - "linux/**"
+      - "windows/**"
+      - ".github/**"
+      - "docs/requirements/**"
+      - "docs/development/**"
+      - "**/*.dart"
+      - "**/pubspec.*"
+      - "**/analysis_options.yaml"
   linux-platform:                        # Linux integration tests under Xvfb, release build, AppImage and deb smoke
     image: ghcr.io/cirruslabs/flutter:3.44.0@sha256:46691e311715845de03a3ba4753a475476936805b29431b1f00f1816981033f8
     run: ci/linux-platform.sh
+    # Skipped when nothing it builds, packages or runs changed: the app, its assets and Linux runner, the integration
+    # tests and their support, tooling/ (packaging, smoke tests, release projections), ci/ and the Flutter
+    # configuration. The unit tests (test/, but its fixtures), the Windows runner, the docs and the workflows are not.
+    paths:
+      - "lib/**"
+      - "integration_test/**"
+      - "test_support/**"
+      - "test/fixtures/**"
+      - "assets/**"
+      - "linux/**"
+      - "tooling/**"
+      - "ci/**"
+      - "**/pubspec.*"
+      - "analysis_options.yaml"
+      - "dart_test.yaml"
+      - "build.yaml"
+      - "l10n.yaml"
+      - ".metadata"
+      - ".gitattributes"
 
 # The release files, built from the release's tag once the pull request is merged and the tag pushed by the owner.
 # Linux on the release agent, Windows by the release-windows.yml workflow on the GitHub mirror; the whole set is

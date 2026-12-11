@@ -32,5 +32,10 @@ flutter analyze
 # The suite runs as four bundles side by side (tooling/test_bundles.dart says why): `flutter test` compiles one entry
 # point at a time and dart_test.yaml keeps the runner serial for Windows, so one entry point per test file spent most
 # of the check compiling and loading 130-odd files in a row. The flag overrides dart_test.yaml for this Linux run only.
+# No more of them at once than the processors yggdrasil gives the check (YGG_CPUS, when it sets one).
+concurrency=4
+if [[ -n ${YGG_CPUS:-} ]] && ((YGG_CPUS < concurrency)); then
+  concurrency=$YGG_CPUS
+fi
 dart run tooling/test_bundles.dart build/test-bundles 4
-flutter test --coverage --concurrency 4 build/test-bundles
+flutter test --coverage --concurrency "$concurrency" build/test-bundles
