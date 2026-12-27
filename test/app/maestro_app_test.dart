@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_app.dart';
 import 'package:maestro/core/errors/result.dart';
@@ -272,7 +273,13 @@ void main() {
         tester.element(find.byKey(const Key('workbench-empty-state'))),
       );
       expect(sidebar.color, isNot(equals(Colors.white)));
-      expect(theme.scaffoldBackgroundColor, const Color(0xFF111318));
+      expect(
+        theme.scaffoldBackgroundColor,
+        BifrostTheme.dark(
+          accent: BifrostAccents.maestro,
+          touchTargets: false,
+        ).scaffoldBackgroundColor,
+      );
       expect(find.byKey(const Key('workbench-empty-state')), findsOneWidget);
     },
   );

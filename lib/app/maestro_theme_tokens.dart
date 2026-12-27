@@ -1,5 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Maestro's own measures and its frame's colours, beside Bifrost's.
+///
+/// The measures are the frame's artwork (Decision 2 of the Bifrost redesign)
+/// and cannot be overridden: the title bar, the toolbars and the strips'
+/// icon buttons are 36 high, the status strip 24, the navigator 280 wide and
+/// the inspector 320. The colours are filled from Bifrost's by the theme
+/// (`maestroTheme`): the frame's surfaces from its ground and its panel
+/// colour, the borders, hover, focus and tones from its tokens, and the
+/// terminal's four, dark in both brightnesses.
 @immutable
 final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   const MaestroThemeTokens({
@@ -12,13 +21,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     required this.terminalError,
     required this.terminalAccent,
     required this.statusBarSurface,
-    required this.selectedSurface,
     required this.hoverSurface,
     required this.subtleBorder,
-    required this.strongBorder,
     required this.focus,
     required this.success,
-    required this.warning,
     required this.destructive,
   });
 
@@ -29,7 +35,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   static const double _inspectorWidth = 320;
   static const double _controlHeight = 36;
   static const double _smallRadius = 4;
-  static const double _mediumRadius = 7;
 
   double get titleBarHeight => _titleBarHeight;
   double get toolbarHeight => _toolbarHeight;
@@ -37,8 +42,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   double get navigatorWidth => _navigatorWidth;
   double get inspectorWidth => _inspectorWidth;
   double get controlHeight => _controlHeight;
+
+  /// The corner of the message boxes the later tasks of the redesign
+  /// replace with `MaestroFeedback`; it goes with the last of them.
   double get smallRadius => _smallRadius;
-  double get mediumRadius => _mediumRadius;
 
   final Color titleBarSurface;
   final Color navigatorSurface;
@@ -49,13 +56,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   final Color terminalError;
   final Color terminalAccent;
   final Color statusBarSurface;
-  final Color selectedSurface;
   final Color hoverSurface;
   final Color subtleBorder;
-  final Color strongBorder;
   final Color focus;
   final Color success;
-  final Color warning;
   final Color destructive;
 
   static MaestroThemeTokens of(BuildContext context) =>
@@ -72,13 +76,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     Color? terminalError,
     Color? terminalAccent,
     Color? statusBarSurface,
-    Color? selectedSurface,
     Color? hoverSurface,
     Color? subtleBorder,
-    Color? strongBorder,
     Color? focus,
     Color? success,
-    Color? warning,
     Color? destructive,
   }) => MaestroThemeTokens(
     titleBarSurface: titleBarSurface ?? this.titleBarSurface,
@@ -90,13 +91,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     terminalError: terminalError ?? this.terminalError,
     terminalAccent: terminalAccent ?? this.terminalAccent,
     statusBarSurface: statusBarSurface ?? this.statusBarSurface,
-    selectedSurface: selectedSurface ?? this.selectedSurface,
     hoverSurface: hoverSurface ?? this.hoverSurface,
     subtleBorder: subtleBorder ?? this.subtleBorder,
-    strongBorder: strongBorder ?? this.strongBorder,
     focus: focus ?? this.focus,
     success: success ?? this.success,
-    warning: warning ?? this.warning,
     destructive: destructive ?? this.destructive,
   );
 
@@ -133,13 +131,10 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
         other.statusBarSurface,
         t,
       )!,
-      selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
       hoverSurface: Color.lerp(hoverSurface, other.hoverSurface, t)!,
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
-      strongBorder: Color.lerp(strongBorder, other.strongBorder, t)!,
       focus: Color.lerp(focus, other.focus, t)!,
       success: Color.lerp(success, other.success, t)!,
-      warning: Color.lerp(warning, other.warning, t)!,
       destructive: Color.lerp(destructive, other.destructive, t)!,
     );
   }
