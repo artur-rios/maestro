@@ -16,6 +16,12 @@
 // What the framework reports while a screen is drawn never fails the run: a
 // layout overflow is drawn in its capture and listed in `overflows.txt`, and
 // anything else is listed in `exceptions.txt` (see `screenshot_support.dart`).
+// Every run ends by saying, and writing to `faults.txt`, how many captures it
+// wrote, how many states it did not reach and how many overflows and
+// exceptions it listed, zeros included. A run clears the set's three lists
+// when it starts, so a `--plain-name` run replaces the lists of an earlier
+// full run of the same set with its own: run the whole set again (or into
+// another set) before reading them as the set's.
 // What does fail a capture, and leaves no picture, is a state the harness did
 // not reach: a step of its own that failed, or a window that does not show
 // the texts the state is known by, whose picture would be mistaken for it.
@@ -27,8 +33,11 @@
 // appearance preference says light or dark, and the platform says the other.
 //
 // What the pictures cannot show:
-// - The interface font of a desktop: Maestro bundles none, so the text is
-//   drawn in a stand-in (see `loadScreenshotFonts`).
+// - The fonts are the application's own (Bifrost's Geist and JetBrains Mono,
+//   Meslo for the terminal), except `monospace`, which the recovery codes,
+//   the run output and the terminal's fallback still name and a desktop
+//   resolves through fontconfig: Meslo stands in for it (see
+//   `loadScreenshotFonts`).
 // - A real shell: the terminal's sessions are fakes that write ANSI text.
 // - Hover and pressed states, and the narrow layout (under 720 pixels, which
 //   no window of the application reaches).
@@ -156,6 +165,7 @@ void _shoot(Screen screen, ThemeMode mode, Brightness brightness, Size size) {
     await tester.pump(const Duration(seconds: 1));
 
     if (unreached.isNotEmpty) {
+      recordUnreached();
       discardCapture(screen.name, brightness, width);
       fail('$shot was not reached: ${unreached.join('; ')}');
     }

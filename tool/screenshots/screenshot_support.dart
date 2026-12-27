@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bifrost_ui/testing.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,15 +38,20 @@ final List<String> fontsUsed = <String>[];
 /// font, and the first family a style names wins: a `fontFamilyFallback` is
 /// never reached. So every family the application names is registered here:
 ///
-/// - the interface font ([_loadInterfaceFont], the one place it is chosen);
+/// - the interface fonts ([_loadInterfaceFont], the one place they are
+///   chosen): Bifrost's Geist and JetBrains Mono;
 /// - the Material icons, from the Flutter SDK's cache (the file the
 ///   application bundles through `uses-material-design: true`);
 /// - Meslo (`MesloLGM Nerd Font`), the terminal's font, from the
 ///   application's own `FontManifest.json`;
-/// - `monospace`, the family the theme's metadata text, the run output and
-///   the recovery codes name, which a Linux desktop resolves through
-///   fontconfig (to DejaVu Sans Mono, usually). Meslo stands in for it: it is
-///   drawn from the same Bitstream Vera outlines.
+/// - `monospace`, the family the run output and the recovery codes still
+///   name, and the terminal's fallback, which a Linux desktop resolves
+///   through fontconfig (to DejaVu Sans Mono, usually). Meslo stands in for
+///   it: it is drawn from the same Bitstream Vera outlines. Keep it only
+///   while something in `lib/` still asks for the family `monospace` (the
+///   recovery codes do until Task 5 of the Bifrost redesign, the run output
+///   and the terminal until Task 4); then take it out, with its note in
+///   `capture_test.dart`.
 ///
 /// Fails unless every font is found. Call it once, before the first frame;
 /// calling it again does nothing more.
@@ -86,40 +92,16 @@ Future<void> _loadFonts() async {
   );
 }
 
-/// The interface font: what every Material text style names on Linux
-/// (`Typography` gives Linux `Roboto` first).
-///
-/// Maestro bundles no interface font today, so the "before" set draws its
-/// interface in Roboto from the Flutter SDK's cache, which is what a Linux
-/// desktop with Roboto installed shows; one without it shows its own sans
-/// serif. Task 2 of the Bifrost redesign replaces this body with
-/// `loadBifrostFonts()` from `package:bifrost_ui/testing.dart`, which
-/// registers Bifrost's Geist and JetBrains Mono, as the application will
-/// then ship them.
+/// The interface fonts: Bifrost's Geist and JetBrains Mono, which every
+/// text style of Bifrost's theme names, as the application ships them
+/// (bundled by `bifrost_ui`). `loadBifrostFonts` registers every family of
+/// the application's `FontManifest.json` (Meslo among them) under the names
+/// the theme asks for.
 Future<void> _loadInterfaceFont() async {
-  final materialFonts = _flutterMaterialFonts();
-  final roboto = FontLoader('Roboto');
-  final files =
-      materialFonts
-          .listSync()
-          .whereType<File>()
-          .where(
-            (file) =>
-                RegExp(r'/Roboto-[A-Za-z]+\.ttf$')
-                    .hasMatch(file.path.replaceAll(r'\', '/')),
-          )
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-  if (files.isEmpty) {
-    throw StateError('No Roboto font in ${materialFonts.path}.');
-  }
-  for (final file in files) {
-    roboto.addFont(_fileBytes(file.path));
-  }
-  await roboto.load();
+  await loadBifrostFonts();
   fontsUsed.add(
-    'text: Roboto (the Flutter SDK cache, ${files.length} faces), a '
-    'stand-in: Maestro bundles no interface font',
+    'text: Geist and JetBrains Mono (bifrost_ui, as the application ships '
+    'them)',
   );
 }
 
@@ -269,6 +251,7 @@ Future<void> capture(
     }
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(bytes.buffer.asUint8List());
+    _captured++;
   });
 }
 
@@ -281,25 +264,39 @@ Future<void> capture(
 // the framework reports while a screen is drawn is listed in
 // `exceptions.txt`, and the capture is still written: it shows the
 // application as it stood. Neither file exists unless something was listed
-// in it.
+// in it. What every run recorded, nothing included, is said at its end and
+// written to `faults.txt`: how many captures were written, how many states
+// were not reached, how many captures overflowed and how many exceptions
+// were listed, so that a folder with no list in it is never the only
+// evidence that a run found nothing.
 
 File _faultFile(String name) => File('build/screenshots/$screenshotSet/$name');
 
 final File _exceptionsFile = _faultFile('exceptions.txt');
 final File _overflowsFile = _faultFile('overflows.txt');
+final File _countsFile = _faultFile('faults.txt');
 
+int _captured = 0;
+int _unreached = 0;
 int _exceptions = 0;
 int _overflows = 0;
 
-/// Deletes the set's `exceptions.txt` and `overflows.txt`, so an old run's
-/// are never mistaken for this one's. Call it at the start of a run.
+/// Deletes the set's `exceptions.txt`, `overflows.txt` and `faults.txt`, so
+/// an old run's are never mistaken for this one's. Call it at the start of a
+/// run.
 void clearRecordedFaults() {
+  _captured = 0;
+  _unreached = 0;
   _exceptions = 0;
   _overflows = 0;
-  for (final file in <File>[_exceptionsFile, _overflowsFile]) {
+  for (final file in <File>[_exceptionsFile, _overflowsFile, _countsFile]) {
     if (file.existsSync()) file.deleteSync();
   }
 }
+
+/// Counts a state the harness did not reach: its test fails, and no
+/// capture is written for it.
+void recordUnreached() => _unreached++;
 
 void _append(File file, String line) {
   file.parent.createSync(recursive: true);
@@ -362,11 +359,23 @@ void recordException(String capture, String description) {
   _exceptions++;
 }
 
-/// Says loudly, at the end of a run, which fonts drew it, how many captures
-/// overflowed and how many faults were recorded, and where each list is.
+/// Says loudly, at the end of a run, which fonts drew it and what it
+/// recorded, nothing included: the captures written, the states not
+/// reached, the captures that overflowed and the exceptions listed, with
+/// where each list is. The same counts go to `faults.txt`.
 void reportRecordedFaults() {
+  final counts =
+      '$_captured captures written, $_unreached not reached, '
+      '$_overflows with a layout overflow, $_exceptions exceptions';
+  _countsFile.parent.createSync(recursive: true);
+  _countsFile.writeAsStringSync(
+    'set $screenshotSet: $counts\n'
+    'drawn with ${fontsUsed.join('; ')}\n',
+  );
   // ignore: avoid_print
   print('--- drawn with ${fontsUsed.join('; ')}');
+  // ignore: avoid_print
+  print('--- set $screenshotSet: $counts (${_countsFile.absolute.path})');
   if (_overflows > 0) {
     // ignore: avoid_print
     print(
