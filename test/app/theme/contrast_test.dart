@@ -1,0 +1,280 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_theme.dart';
+import 'package:maestro/app/maestro_theme_tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../test_support/contrast.dart';
+
+/// One pair of colours Maestro composes itself: [foreground] drawn on
+/// [background], where, and the ratio WCAG AA asks of it.
+typedef _Pair = ({
+  String name,
+  String where,
+  Color Function(ThemeData theme) foreground,
+  Color Function(ThemeData theme) background,
+  double minimum,
+});
+
+MaestroThemeTokens _tokens(ThemeData theme) =>
+    theme.extension<MaestroThemeTokens>()!;
+
+/// The surfaces of the frame a word or an icon sits on, and where.
+final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
+  (
+    'titleBarSurface',
+    "the title bar: the window's title, Sign out, the appearance menu's "
+        'icon, the window controls',
+    (theme) => _tokens(theme).titleBarSurface,
+  ),
+  (
+    'statusBarSurface',
+    "the status strip: the project's name and state, the terminal's "
+        'shortcut, the update state',
+    (theme) => _tokens(theme).statusBarSurface,
+  ),
+  (
+    'navigatorSurface',
+    "the navigator: the projects' rows, the search, the workflow list",
+    (theme) => _tokens(theme).navigatorSurface,
+  ),
+  (
+    'workspaceSurface',
+    'the workspace: every destination, its toolbar, its forms and errors',
+    (theme) => _tokens(theme).workspaceSurface,
+  ),
+  (
+    'inspectorSurface',
+    "the inspector: its title, its labels, its values' states",
+    (theme) => _tokens(theme).inspectorSurface,
+  ),
+];
+
+/// Every pair of colours Maestro puts together itself rather than takes
+/// whole from a Bifrost component, and where. A task that composes a new
+/// pair adds it here.
+final List<_Pair> _pairs = [
+  for (final (surface, where, colour) in _surfaces) ...[
+    (
+      name: 'onSurface on $surface',
+      where: 'text and icons ($where)',
+      foreground: (theme) => theme.colorScheme.onSurface,
+      background: colour,
+      minimum: textContrast,
+    ),
+    (
+      name: 'onSurfaceVariant on $surface',
+      where: 'secondary text and the icon buttons ($where)',
+      foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+      background: colour,
+      minimum: textContrast,
+    ),
+    (
+      name: 'focus on $surface',
+      where: 'the focused field\'s border and the focus ring ($where)',
+      foreground: (theme) => _tokens(theme).focus,
+      background: colour,
+      minimum: iconContrast,
+    ),
+  ],
+  (
+    name: 'primary on inspectorSurface',
+    where:
+        'a value in a good state in the inspector (a ready foundation, a '
+        'succeeded run)',
+    foreground: (theme) => theme.colorScheme.primary,
+    background: (theme) => _tokens(theme).inspectorSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'tertiary on inspectorSurface',
+    where:
+        'a value in a warning state in the inspector (a degraded '
+        'foundation, a pending delivery, a blocked workflow)',
+    foreground: (theme) => theme.colorScheme.tertiary,
+    background: (theme) => _tokens(theme).inspectorSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'error on inspectorSurface',
+    where: 'a value in an error state in the inspector',
+    foreground: (theme) => theme.colorScheme.error,
+    background: (theme) => _tokens(theme).inspectorSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'error on workspaceSurface',
+    where:
+        "an error line: the authentication form's, a run's, the "
+        "workflow editor's",
+    foreground: (theme) => theme.colorScheme.error,
+    background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminalForeground on terminalSurface',
+    where: "the run output's standard text",
+    foreground: (theme) => _tokens(theme).terminalForeground,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminalError on terminalSurface',
+    where: "the run output's standard error",
+    foreground: (theme) => _tokens(theme).terminalError,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminalAccent on terminalSurface',
+    where: "the run output's system lines",
+    foreground: (theme) => _tokens(theme).terminalAccent,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurface on terminalSurface',
+    where: "the terminal dock's session count and selected tab",
+    foreground: (theme) => theme.colorScheme.onSurface,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurfaceVariant on terminalSurface',
+    where: "the terminal dock's unselected tabs and its toolbar's icons",
+    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onError on destructive',
+    where:
+        "the label of the permanent-delete confirmation's filled button "
+        '(Decision 11)',
+    foreground: (theme) => theme.colorScheme.onError,
+    background: (theme) => _tokens(theme).destructive,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurface on secondaryContainer',
+    where:
+        "the words of a success message: a project's lifecycle, the "
+        "workflow editor's",
+    foreground: (theme) => theme.colorScheme.onSurface,
+    background: (theme) => theme.colorScheme.secondaryContainer,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurface on errorContainer',
+    where:
+        'the words of an error message: authentication, a project, a '
+        "project's lifecycle, the workflow editor's",
+    foreground: (theme) => theme.colorScheme.onSurface,
+    background: (theme) => theme.colorScheme.errorContainer,
+    minimum: textContrast,
+  ),
+  (
+    name: 'success on secondaryContainer',
+    where: "a success message's coloured edge",
+    foreground: (theme) => _tokens(theme).success,
+    background: (theme) => theme.colorScheme.secondaryContainer,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'destructive on errorContainer',
+    where: "an error message's coloured edge",
+    foreground: (theme) => _tokens(theme).destructive,
+    background: (theme) => theme.colorScheme.errorContainer,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'onSurfaceVariant on hoverSurface',
+    where: 'the minimise and maximise icons on their hover',
+    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+    background: (theme) => _tokens(theme).hoverSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'onSurfaceVariant on destructive',
+    where:
+        "the close icon on its hover, the window control's destructive "
+        'overlay',
+    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+    background: (theme) => _tokens(theme).destructive,
+    minimum: iconContrast,
+  ),
+];
+
+/// The pairs that fall under AA today in at least one theme, each with the
+/// task of the plan that repairs it. The list only shrinks: a pair that
+/// reaches AA in both themes fails the test until it is taken off.
+const Map<String, ({int task, String why})> _pending = {
+  'onSurface on terminalSurface': (
+    task: 4,
+    why:
+        "the light theme's page text on the dark dock (Decision 6 draws "
+        "the dock under Maestro's dark theme)",
+  ),
+  'onSurfaceVariant on terminalSurface': (
+    task: 4,
+    why: "the light theme's muted text and icons on the dark dock",
+  ),
+  'onSurfaceVariant on destructive': (
+    task: 3,
+    why:
+        "the close control's icon keeps the plain icon colour on its "
+        'destructive hover; it takes onError there',
+  ),
+};
+
+/// Every colour pair Maestro composes reaches WCAG AA in both themes
+/// (Global Constraints of the Bifrost redesign).
+void main() {
+  final themes = [
+    maestroTheme(Brightness.light),
+    maestroTheme(Brightness.dark),
+  ];
+
+  /// The themes in which [pair] falls under its minimum, with its ratio.
+  List<String> failures(_Pair pair) => [
+    for (final theme in themes)
+      if (contrastRatio(pair.foreground(theme), pair.background(theme))
+          case final ratio when ratio < pair.minimum)
+        '${theme.brightness.name}: ${pair.name} is '
+            '${ratio.toStringAsFixed(2)}:1, under ${pair.minimum}:1 '
+            '(${pair.where})',
+  ];
+
+  test(
+    'GivenEitherTheme_WhenThePairsMaestroComposesAreMeasured_ThenEachReachesAA',
+    () {
+      final failing = [
+        for (final pair in _pairs)
+          if (!_pending.containsKey(pair.name)) ...failures(pair),
+      ];
+
+      expect(failing, isEmpty, reason: failing.join('\n'));
+    },
+  );
+
+  test('GivenThePairsStillListed_WhenMeasured_ThenEachStillFallsUnderAA', () {
+    final names = {for (final pair in _pairs) pair.name};
+    final cleared = [
+      for (final MapEntry(key: name, value: (:task, why: _))
+          in _pending.entries)
+        if (!names.contains(name))
+          '$name (Task $task): no such pair, remove me from the list'
+        else if (failures(_pairs.singleWhere((pair) => pair.name == name))
+            .isEmpty)
+          '$name (Task $task): reaches AA in both themes now, remove me '
+              'from the list',
+    ];
+
+    expect(cleared, isEmpty, reason: cleared.join('\n'));
+  });
+
+  test('GivenThePairs_WhenNamed_ThenEachNameIsOnce', () {
+    final names = [for (final pair in _pairs) pair.name];
+
+    expect(names.toSet().length, names.length);
+  });
+}
