@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 /// icon buttons are 36 high, the status strip 24, the navigator 280 wide and
 /// the inspector 320. The colours are filled from Bifrost's by the theme
 /// (`maestroTheme`): the frame's surfaces from its ground and its panel
-/// colour, the borders, hover, focus and tones from its tokens, and the
-/// terminal's four, dark in both brightnesses.
+/// colour, the border, the hover and the destructive colour from its tokens,
+/// and the terminal's four, dark in both brightnesses.
 @immutable
 final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   const MaestroThemeTokens({
@@ -24,8 +24,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     required this.statusBarSurface,
     required this.hoverSurface,
     required this.subtleBorder,
-    required this.focus,
-    required this.success,
     required this.destructive,
   });
 
@@ -54,8 +52,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   final Color statusBarSurface;
   final Color hoverSurface;
   final Color subtleBorder;
-  final Color focus;
-  final Color success;
   final Color destructive;
 
   /// The tokens of the [maestroTheme] above [context].
@@ -82,8 +78,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     Color? statusBarSurface,
     Color? hoverSurface,
     Color? subtleBorder,
-    Color? focus,
-    Color? success,
     Color? destructive,
   }) => MaestroThemeTokens(
     titleBarSurface: titleBarSurface ?? this.titleBarSurface,
@@ -97,8 +91,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
     statusBarSurface: statusBarSurface ?? this.statusBarSurface,
     hoverSurface: hoverSurface ?? this.hoverSurface,
     subtleBorder: subtleBorder ?? this.subtleBorder,
-    focus: focus ?? this.focus,
-    success: success ?? this.success,
     destructive: destructive ?? this.destructive,
   );
 
@@ -137,8 +129,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
       )!,
       hoverSurface: Color.lerp(hoverSurface, other.hoverSurface, t)!,
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
-      focus: Color.lerp(focus, other.focus, t)!,
-      success: Color.lerp(success, other.success, t)!,
       destructive: Color.lerp(destructive, other.destructive, t)!,
     );
   }

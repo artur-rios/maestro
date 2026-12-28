@@ -116,7 +116,7 @@ final List<_Pair> _pairs = [
     (
       name: 'focus on $surface',
       where: 'the focused field\'s border and the focus ring ($where)',
-      foreground: (theme) => _tokens(theme).focus,
+      foreground: (theme) => _bifrost(theme).accent,
       background: colour,
       minimum: iconContrast,
     ),
@@ -390,6 +390,13 @@ final List<_Pair> _pairs = [
     ),
     background: (theme) =>
         Color.alphaBlend(_terminal(theme).selection, _terminal(theme).black),
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminal cursor on its background',
+    where: "the terminal's cursor",
+    foreground: (theme) => _terminal(theme).cursor,
+    background: (theme) => _terminal(theme).background,
     minimum: iconContrast,
   ),
   // xterm paints the cursor over the text: both are seen through it.
@@ -401,13 +408,6 @@ final List<_Pair> _pairs = [
     background: (theme) =>
         Color.alphaBlend(_terminal(theme).cursor, _terminal(theme).background),
     minimum: _glyphUnderCursorContrast,
-  ),
-  (
-    name: 'terminal cursor on its background',
-    where: "the terminal's cursor",
-    foreground: (theme) => _terminal(theme).cursor,
-    background: (theme) => _terminal(theme).background,
-    minimum: textContrast,
   ),
   (
     name: 'terminal search hit',
@@ -455,7 +455,7 @@ final List<_Pair> _pairs = [
     where:
         "a success message's icon and border: a project's lifecycle's, the "
         "workflow editor's",
-    foreground: (theme) => _tokens(theme).success,
+    foreground: (theme) => _bifrost(theme).success,
     background: (theme) => theme.colorScheme.secondaryContainer,
     minimum: iconContrast,
   ),

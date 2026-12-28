@@ -75,8 +75,6 @@ MaestroThemeTokens _tokens(BifrostColors c) => MaestroThemeTokens(
   statusBarSurface: c.ground,
   hoverSurface: c.surface,
   subtleBorder: c.border,
-  focus: c.accent,
-  success: c.success,
   destructive: c.error,
 );
 

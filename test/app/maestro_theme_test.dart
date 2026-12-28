@@ -119,8 +119,6 @@ void main() {
       expect(tokens.inspectorSurface, c.background, reason: name);
       expect(tokens.hoverSurface, c.surface, reason: name);
       expect(tokens.subtleBorder, c.border, reason: name);
-      expect(tokens.focus, c.accent, reason: name);
-      expect(tokens.success, c.success, reason: name);
       expect(tokens.destructive, c.error, reason: name);
       expect(tokens.destructive, theme.colorScheme.error, reason: name);
     }
@@ -158,8 +156,6 @@ void main() {
         #statusBarSurface: Colors.white,
         #hoverSurface: Colors.white,
         #subtleBorder: Colors.grey,
-        #focus: Colors.blue,
-        #success: Colors.green,
         #destructive: Colors.red,
       };
       Object? build(Map<Symbol, dynamic> arguments) =>
@@ -205,8 +201,6 @@ void main() {
       expect(lerped.statusBarSurface, expected.statusBarSurface);
       expect(lerped.hoverSurface, expected.hoverSurface);
       expect(lerped.subtleBorder, expected.subtleBorder);
-      expect(lerped.focus, expected.focus);
-      expect(lerped.success, expected.success);
       expect(lerped.destructive, expected.destructive);
     }
   });
@@ -214,13 +208,11 @@ void main() {
   test('GivenBothBrightnesses_WhenFieldsFocused_ThenTheBorderIsTheAccentAtLeastTwoPixelsWide', () {
     for (final brightness in Brightness.values) {
       final theme = maestroTheme(brightness);
-      final tokens = theme.extension<MaestroThemeTokens>()!;
       final border = theme.inputDecorationTheme.focusedBorder;
 
       expect(border, isA<OutlineInputBorder>());
       final side = (border! as OutlineInputBorder).borderSide;
       expect(side.color, theme.colorScheme.primary, reason: brightness.name);
-      expect(side.color, tokens.focus, reason: brightness.name);
       expect(side.width, greaterThanOrEqualTo(2), reason: brightness.name);
     }
   });
