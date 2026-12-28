@@ -349,6 +349,41 @@ void main() {
       );
     }
 
+    for (final (where, around) in <(String, Widget Function(Widget))>[
+      ('AStrip', (opener) => MaestroStrip(child: opener)),
+      ('CompactRows', (opener) => MaestroCompactRows(child: opener)),
+    ]) {
+      testWidgets(
+        'GivenAThemeAround${where}_WhenADialogOpensFromInside_ThenItTakesThatTheme',
+        (tester) async {
+          final dark = maestroTheme(Brightness.dark);
+          await tester.pumpWidget(
+            _host(Theme(data: dark, child: around(const _Opener()))),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          expect(
+            Theme.of(tester.element(find.byKey(_dialog))).brightness,
+            Brightness.dark,
+          );
+          expect(
+            tester
+                .widget<Material>(
+                  find
+                      .descendant(
+                        of: find.byKey(_dialog),
+                        matching: find.byType(Material),
+                      )
+                      .first,
+                )
+                .color,
+            dark.dialogTheme.backgroundColor,
+          );
+        },
+      );
+    }
+
     testWidgets(
       'GivenADismissibleDialog_WhenLeftByTheBarrierOrEscape_ThenItAnswersNull',
       (tester) async {

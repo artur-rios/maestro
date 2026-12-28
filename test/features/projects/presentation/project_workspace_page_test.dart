@@ -2329,7 +2329,203 @@ void main() {
     expect((decoration.prefixIcon! as Icon).size, isNull);
     expect(tester.getSize(search).height, BifrostSizes.control);
   });
+
+  group('the project dialogs', () {
+    for (final dialog in _projectDialogs) {
+      for (final scale in <double>[1, 1.5, 2]) {
+        testWidgets(
+          'GivenTheMinimumWindowAndTextAt${scale}TimesItsSize_WhenThe${dialog.name}DialogOpens_ThenItIsBifrostsWithinTheCap',
+          (tester) async {
+            _useWindow(tester, const Size(900, 640));
+            _useTextScale(tester, scale);
+            await dialog.open(tester, _app);
+
+            final layout = find.byKey(Key(dialog.key));
+            expect(tester.widget(layout), isA<BifrostDialogLayout>());
+            expect(tester.getSize(layout).width, lessThanOrEqualTo(440));
+            final panel = tester.getRect(_dialogPanel(layout));
+            expect(panel.width, lessThanOrEqualTo(440));
+            expect(panel.top, greaterThanOrEqualTo(24));
+            expect(panel.bottom, lessThanOrEqualTo(640 - 24));
+            final cancel = find.widgetWithText(TextButton, 'Cancel');
+            final confirm = find.widgetWithText(FilledButton, dialog.confirm);
+            for (final button in <Finder>[cancel, confirm]) {
+              _expectContainedAndHitTestable(tester, button);
+              expect(
+                tester.getSize(button).height,
+                greaterThanOrEqualTo(BifrostSizes.control),
+                reason: "not the navigator's compact size",
+              );
+            }
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+
+      for (final (way, leave)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('TheBarrier', (tester) => tester.tapAt(const Offset(5, 320))),
+            (
+              'Escape',
+              (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+            ),
+            ('Cancel', (tester) => tester.tap(find.text('Cancel'))),
+          ]) {
+        testWidgets(
+          'GivenThe${dialog.name}Dialog_WhenLeftBy${way}_ThenTheAnswerIsNo',
+          (tester) async {
+            _useWindow(tester, const Size(900, 640));
+            final repository = await dialog.open(tester, _app);
+            final before = List<ProjectRecord>.of(repository.records);
+            await leave(tester);
+            await tester.pumpAndSettle();
+
+            expect(find.byKey(Key(dialog.key)), findsNothing);
+            expect(repository.records, before);
+            expect(
+              find.byKey(const Key('project-lifecycle-feedback')),
+              findsNothing,
+            );
+            expect(
+              find.byKey(const Key('project-error-feedback')),
+              findsNothing,
+            );
+          },
+        );
+      }
+
+      for (final (chosen, system) in const <(ThemeMode, Brightness)>[
+        (ThemeMode.dark, Brightness.light),
+        (ThemeMode.light, Brightness.dark),
+      ]) {
+        testWidgets(
+          'GivenThe${chosen.name}ThemeChosenOnA${system.name}System_WhenThe${dialog.name}DialogOpens_ThenItFollowsTheChoice',
+          (tester) async {
+            tester.platformDispatcher.platformBrightnessTestValue = system;
+            addTearDown(
+              tester.platformDispatcher.clearPlatformBrightnessTestValue,
+            );
+            final theme = maestroTheme(
+              chosen == ThemeMode.dark ? Brightness.dark : Brightness.light,
+            );
+            await dialog.open(tester, _app, themeMode: chosen);
+
+            final layout = find.byKey(Key(dialog.key));
+            expect(
+              Theme.of(tester.element(layout)).brightness,
+              theme.brightness,
+            );
+            expect(
+              tester.widget<Material>(_dialogPanel(layout)).color,
+              theme.dialogTheme.backgroundColor,
+            );
+            expect(
+              tester
+                  .widget<Material>(
+                    find
+                        .descendant(
+                          of: find.widgetWithText(FilledButton, dialog.confirm),
+                          matching: find.byType(Material),
+                        )
+                        .first,
+                  )
+                  .color,
+              dialog.destructive
+                  ? theme.extension<MaestroThemeTokens>()!.destructive
+                  : theme.colorScheme.primary,
+            );
+          },
+        );
+      }
+    }
+  });
 }
+
+typedef _AppBuilder = Widget Function({
+  _Repository? repository,
+  ProjectFolderPicker picker,
+  ThemeMode themeMode,
+});
+
+/// One of the three project dialogs: how it is opened, and what it holds.
+final class _ProjectDialog {
+  const _ProjectDialog({
+    required this.name,
+    required this.key,
+    required this.confirm,
+    required this.records,
+    required this.steps,
+    this.destructive = false,
+  });
+
+  final String name;
+  final String key;
+  final String confirm;
+  final bool destructive;
+  final List<ProjectRecord> Function() records;
+
+  /// What is tapped, in order, to open it.
+  final List<Finder Function()> steps;
+
+  /// Opens it over [app] and answers the repository under it.
+  Future<_Repository> open(
+    WidgetTester tester,
+    _AppBuilder app, {
+    ThemeMode themeMode = ThemeMode.light,
+  }) async {
+    final repository = _Repository()..records.addAll(records());
+    await tester.pumpWidget(
+      app(
+        repository: repository,
+        picker: const _Picker('/projects/chosen'),
+        themeMode: themeMode,
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final step in steps) {
+      await tester.tap(step());
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(Key(key)), findsOneWidget);
+    return repository;
+  }
+}
+
+final List<_ProjectDialog> _projectDialogs = <_ProjectDialog>[
+  _ProjectDialog(
+    name: 'Register',
+    key: 'register-project-dialog',
+    confirm: 'Choose folder and register',
+    records: () => <ProjectRecord>[],
+    steps: <Finder Function()>[() => find.bySemanticsLabel('Register project')],
+  ),
+  _ProjectDialog(
+    name: 'SoftDelete',
+    key: 'soft-delete-project-dialog',
+    confirm: 'Confirm metadata deletion',
+    records: () => <ProjectRecord>[_record()],
+    steps: <Finder Function()>[
+      () => find.text('Demo').first,
+      () => find.byTooltip('Project lifecycle actions'),
+      () => find.text('Move to Deleted'),
+    ],
+  ),
+  _ProjectDialog(
+    name: 'PermanentDelete',
+    key: 'permanent-delete-project-dialog',
+    confirm: 'Permanently delete metadata',
+    records: () => <ProjectRecord>[_deletedRecord()],
+    steps: <Finder Function()>[
+      () => find.bySemanticsLabel('Permanently delete Demo'),
+    ],
+    destructive: true,
+  ),
+];
+
+/// The panel of the dialog at [layout]: the layout's own box is as high as
+/// the window.
+Finder _dialogPanel(Finder layout) =>
+    find.descendant(of: layout, matching: find.byType(Material)).first;
 
 /// The style [text]'s words are drawn in.
 TextStyle _styleOf(WidgetTester tester, Finder text) => tester

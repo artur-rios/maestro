@@ -1,7 +1,6 @@
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maestro/app/maestro_form_spacing.dart';
 import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
@@ -37,41 +36,11 @@ enum _SelectedProjectPane { project, history, startRun }
 
 enum WorkbenchLayoutClass { narrow, medium, wide }
 
-const _desktopDialogConstraints = BoxConstraints(maxWidth: 440);
-const _desktopDialogTitlePadding = EdgeInsets.fromLTRB(
-  20,
-  16,
-  20,
-  MaestroFormSpacing.sectionToControl,
-);
-const _desktopDialogContentPadding = EdgeInsets.fromLTRB(20, 0, 20, 16);
-const _desktopDialogActionsPadding = EdgeInsets.fromLTRB(20, 0, 20, 16);
 const _navigatorFocusOrder = NumericFocusOrder(1);
 const _workspaceFocusOrder = NumericFocusOrder(2);
 const _inspectorFocusOrder = NumericFocusOrder(3);
 const _terminalFocusOrder = NumericFocusOrder(4);
 const _statusFocusOrder = NumericFocusOrder(5);
-
-Widget _compactDesktopDialog({
-  required Key key,
-  required Widget title,
-  required Widget content,
-  required List<Widget> actions,
-}) => Center(
-  child: ConstrainedBox(
-    key: key,
-    constraints: _desktopDialogConstraints,
-    child: AlertDialog(
-      insetPadding: EdgeInsets.zero,
-      titlePadding: _desktopDialogTitlePadding,
-      contentPadding: _desktopDialogContentPadding,
-      actionsPadding: _desktopDialogActionsPadding,
-      title: title,
-      content: content,
-      actions: actions,
-    ),
-  ),
-);
 
 WorkbenchLayoutClass classifyWorkbench(double width) => switch (width) {
   >= 1200 => WorkbenchLayoutClass.wide,
@@ -1005,11 +974,11 @@ final class _ProjectSidebarActions {
     String projectId,
     String projectName,
   ) async {
-    final decision = await showDialog<PermanentDeletionDecision>(
+    final decision = await showMaestroDialog<PermanentDeletionDecision>(
       context: context,
-      builder: (context) => _compactDesktopDialog(
+      builder: (context) => BifrostDialogLayout(
         key: const Key('permanent-delete-project-dialog'),
-        title: Text('Permanently delete $projectName metadata?'),
+        title: 'Permanently delete $projectName metadata?',
         content: const Text(
           'Affected Maestro records: the project metadata and its lifecycle '
           'audit relationship. Associated workflow links are removed, while '
@@ -1047,7 +1016,7 @@ final class _ProjectSidebarActions {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    await showDialog<void>(
+    await showMaestroDialog<void>(
       context: context,
       builder: (_) => _RegistrationDialog(
         onRegister: (name) =>
@@ -1077,9 +1046,9 @@ final class _RegistrationDialogState extends State<_RegistrationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return _compactDesktopDialog(
+    return BifrostDialogLayout(
       key: const Key('register-project-dialog'),
-      title: const Text('Register project'),
+      title: 'Register project',
       content: Semantics(
         textField: true,
         label: 'Project name',
@@ -1429,11 +1398,11 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
     SourcePreservationDecision requested,
   ) async {
     if (requested != SourcePreservationDecision.confirmed) return;
-    final decision = await showDialog<SourcePreservationDecision>(
+    final decision = await showMaestroDialog<SourcePreservationDecision>(
       context: context,
-      builder: (context) => _compactDesktopDialog(
+      builder: (context) => BifrostDialogLayout(
         key: const Key('soft-delete-project-dialog'),
-        title: const Text('Move project metadata to Deleted?'),
+        title: 'Move project metadata to Deleted?',
         content: const Text(
           'Affected Maestro records: this project metadata and its lifecycle '
           'state. The source folder and files will remain untouched.',
