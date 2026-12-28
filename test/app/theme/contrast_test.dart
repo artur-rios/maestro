@@ -173,6 +173,13 @@ final List<_Pair> _pairs = [
     minimum: iconContrast,
   ),
   (
+    name: 'text on surface',
+    where: "the evidence's data and logs, and the diagnostics, in mono",
+    foreground: (theme) => _bifrost(theme).text,
+    background: (theme) => _bifrost(theme).surface,
+    minimum: textContrast,
+  ),
+  (
     name: 'warning on navigatorSurface',
     where: "the icon of an unavailable project's row",
     foreground: (theme) => _bifrost(theme).warning,
