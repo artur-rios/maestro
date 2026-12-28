@@ -86,13 +86,16 @@ void main() {
     'lib/app/maestro_frame.dart': (
       decision: 'Decision 2',
       reason:
-          "the frame's measures: the strips' icon buttons at an explicit "
-          "36 px and the navigator's compact rows, given once here",
-      writtenBy: 3,
+          "the frame's measures: the strips' buttons at an explicit 36 px "
+          '(IconButtonTheme, TextButtonTheme, IconTheme and the one '
+          "ButtonStyle), the navigator's compact rows (ListTileTheme) and "
+          "the dialogs' "
+          '440 px cap (DialogTheme, Decision 8), given once here',
+      writtenBy: null,
       may: {
-        'a component theme overridden for a subtree': null,
-        'a button styled by hand': null,
-        'a ButtonStyle built by hand': null,
+        'a component theme overridden for a subtree': 5,
+        'a ThemeData built by hand': 3,
+        'a ButtonStyle built by hand': 1,
       },
     ),
     'lib/features/terminal/presentation/workbench_terminal_dock.dart': (

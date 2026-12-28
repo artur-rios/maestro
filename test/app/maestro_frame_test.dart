@@ -1,0 +1,293 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('GivenAPane_WhenDrawn_ThenItIsAFloatingPanelInThePanelsColour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(const MaestroPane(child: Text('pane'))));
+    final context = tester.element(find.text('pane'));
+    final material = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(MaestroPane),
+        matching: find.byType(Material),
+      ),
+    );
+
+    expect(material.color, BifrostColors.of(context).background);
+    expect(
+      material.shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BifrostRadius.card),
+      ),
+    );
+    expect(material.clipBehavior, isNot(Clip.none));
+  });
+
+  testWidgets(
+    'GivenAStripButton_WhenDrawn_ThenItIsExactlyThirtySixSquareAndItsRingIsInside',
+    (tester) async {
+      var presses = 0;
+      const enabled = Key('enabled');
+      const disabled = Key('disabled');
+      await tester.pumpWidget(
+        _host(
+          Row(
+            children: <Widget>[
+              MaestroStripButton(
+                key: enabled,
+                icon: Icons.add,
+                tooltip: 'Add',
+                onPressed: () => presses++,
+              ),
+              const MaestroStripButton(
+                key: disabled,
+                icon: Icons.remove,
+                tooltip: 'Remove',
+                onPressed: null,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      for (final button in <Key>[enabled, disabled]) {
+        expect(tester.getSize(find.byKey(button)), const Size.square(36));
+      }
+      await tester.tap(find.byTooltip('Add'));
+      expect(presses, 1);
+      expect(
+        tester
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove))
+            .onPressed,
+        isNull,
+      );
+      final ring = tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add))
+          .style!
+          .side!
+          .resolve(const {WidgetState.focused})!;
+      expect(ring.strokeAlign, BorderSide.strokeAlignInside);
+      expect(ring.width, BifrostSizes.focusRing);
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesItsSize_WhenASectionBarIsDrawn_ThenItKeepsItsHeightAndCutsItsTitleWithAnEllipsis',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final title = 'A long section title ' * 6;
+        await tester.pumpWidget(
+          _host(
+            SizedBox(
+              width: 400,
+              child: MaestroSectionBar(
+                title: Text(title),
+                actions: <Widget>[
+                  MaestroStripButton(
+                    icon: Icons.refresh,
+                    tooltip: 'Refresh',
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(MaestroSectionBar)).height, 36);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(title),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(paragraph.didExceedMaxLines, isTrue);
+        expect(
+          paragraph.textSize.height,
+          lessThanOrEqualTo(paragraph.size.height),
+        );
+        expect(
+          tester.getRect(find.text(title)).right,
+          lessThanOrEqualTo(tester.getRect(find.byTooltip('Refresh')).left),
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenCompactRows_WhenDrawn_ThenOneLineIsThirtySixAndTheThemesColoursStay',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(
+          const SizedBox(
+            width: 280,
+            child: MaestroCompactRows(
+              child: ListTile(leading: Icon(Icons.add), title: Text('row')),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(ListTile)).height, 36);
+      final context = tester.element(find.byType(ListTile));
+      expect(
+        ListTileTheme.of(context).selectedTileColor,
+        Theme.of(context).listTileTheme.selectedTileColor,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenEitherTheme_WhenMonoIsAsked_ThenItIsBifrostsInTheTextColour',
+    (tester) async {
+      for (final brightness in Brightness.values) {
+        late TextStyle mono;
+        late BifrostColors colors;
+        await tester.pumpWidget(
+          _host(
+            Builder(
+              builder: (context) {
+                mono = maestroMono(context);
+                colors = BifrostColors.of(context);
+                return const SizedBox();
+              },
+            ),
+            brightness: brightness,
+          ),
+        );
+
+        expect(mono, BifrostTextStyles.mono.copyWith(color: colors.text));
+      }
+    },
+  );
+
+  group('showMaestroDialog', () {
+    for (final width in <double>[900, 1500, 500]) {
+      testWidgets(
+        'GivenTheWindowAt${width.toInt()}Pixels_WhenADialogOpens_ThenItIsCentredAndAtMostTheCapWide',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 640);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(_host(const _Opener()));
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          expect(maestroDialogMax, 440);
+          expect(find.byType(AlertDialog), findsOneWidget);
+          expect(
+            tester.getSize(find.byKey(_dialog)).width,
+            lessThanOrEqualTo(440),
+          );
+          final panel = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(panel.width, 440, reason: 'its long content fills the cap');
+          expect(panel.center.dx, width / 2);
+          expect(panel.top, greaterThanOrEqualTo(24));
+          expect(panel.bottom, lessThanOrEqualTo(640 - 24));
+        },
+      );
+    }
+
+    testWidgets(
+      'GivenADismissibleDialog_WhenLeftByTheBarrierOrEscape_ThenItAnswersNull',
+      (tester) async {
+        for (final leave in <Future<void> Function()>[
+          () => tester.tapAt(const Offset(10, 10)),
+          () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+        ]) {
+          final answers = <String?>[];
+          await tester.pumpWidget(_host(_Opener(onAnswer: answers.add)));
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          await leave();
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(_dialog), findsNothing);
+          expect(answers, <String?>[null]);
+        }
+      },
+    );
+
+    testWidgets(
+      'GivenADialogThatIsNotDismissible_WhenLeftAnyOtherWay_ThenOnlyItsOwnButtonClosesIt',
+      (tester) async {
+        final answers = <String?>[];
+        await tester.pumpWidget(
+          _host(_Opener(dismissible: false, onAnswer: answers.add)),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byKey(_dialog), findsOneWidget);
+        expect(answers, isEmpty);
+
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(_dialog), findsNothing);
+        expect(answers, <String?>['confirmed']);
+      },
+    );
+  });
+}
+
+const _dialog = Key('dialog');
+
+final class _Opener extends StatelessWidget {
+  const _Opener({this.dismissible = true, this.onAnswer});
+
+  final bool dismissible;
+  final ValueChanged<String?>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () async {
+      final answer = await showMaestroDialog<String>(
+        context: context,
+        dismissible: dismissible,
+        builder: (context) => BifrostDialogLayout(
+          key: _dialog,
+          title: 'A dialog',
+          content: Text('Something long to say about it. ' * 12),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'confirmed'),
+              child: const Text('Confirm'),
+            ),
+          ],
+        ),
+      );
+      onAnswer?.call(answer);
+    },
+    child: const Text('Open'),
+  );
+}
+
+Widget _host(Widget child, {Brightness brightness = Brightness.light}) =>
+    MaterialApp(
+      // Each brightness its own app: a changed theme would animate.
+      key: ValueKey<Brightness>(brightness),
+      theme: maestroTheme(brightness),
+      home: Scaffold(body: Center(child: child)),
+    );
