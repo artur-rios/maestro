@@ -303,6 +303,77 @@ void main() {
     expect(window.commands, <String>['beginDrag']);
   });
 
+  testWidgets('GivenTheTitleBar_WhenDrawn_ThenItsDragAreaIsAsTallAsTheBar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_plainChrome());
+    final context = tester.element(find.byType(MaestroWindowChrome));
+    final dragArea = find.ancestor(
+      of: find.text('Maestro'),
+      matching: find.byType(GestureDetector),
+    );
+
+    expect(
+      tester.getSize(dragArea).height,
+      MaestroThemeTokens.of(context).titleBarHeight,
+    );
+  });
+
+  for (final (edge, inset) in <(String, double)>[('Top', 2), ('Bottom', -2)]) {
+    testWidgets(
+      'GivenTheTitleBars${edge}Edge_WhenDraggedFrom2PixelsInside_ThenWindowDragStarts',
+      (tester) async {
+        final window = FakeDesktopWindowPort();
+        await tester.pumpWidget(
+          _host(
+            MaestroWindowChrome(
+              window: window,
+              title: 'Maestro',
+              child: const SizedBox(),
+            ),
+          ),
+        );
+        final bar = tester.getRect(find.byKey(const Key('maestro-title-bar')));
+        final y = (inset > 0 ? bar.top : bar.bottom) + inset;
+
+        await tester.dragFrom(
+          Offset(tester.getCenter(find.text('Maestro')).dx, y),
+          const Offset(12, 0),
+        );
+
+        expect(window.commands, <String>['beginDrag']);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAVeryLongProjectNameAt900Wide_WhenTheTitleBarIsDrawn_ThenItEndsInAnEllipsisBesideTheMark',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _plainChrome(title: 'Maestro — ${'a long project name ' * 20}'),
+      );
+
+      expect(tester.takeException(), isNull);
+      final title = find.textContaining('Maestro — ');
+      expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: title, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      expect(tester.getSize(find.byType(Image)), const Size.square(20));
+      final dragArea = tester.getRect(
+        find.ancestor(of: title, matching: find.byType(GestureDetector)),
+      );
+      expect(
+        tester.getRect(title).right,
+        lessThanOrEqualTo(dragArea.right - BifrostSpace.s16),
+      );
+    },
+  );
+
   test('GivenTheApplicationsAssets_WhenTheMarkIsLookedUp_ThenItShipsAtThreeDensities', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);

@@ -74,21 +74,27 @@ final class _MaestroWindowChromeState extends State<MaestroWindowChrome> {
                           padding: const EdgeInsets.symmetric(
                             horizontal: BifrostSpace.s16,
                           ),
-                          child: Row(
-                            spacing: BifrostSpace.s8,
-                            children: <Widget>[
-                              const MaestroMark(size: maestroTitleMarkSize),
-                              Flexible(
-                                child: Text(
-                                  widget.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
+                          // Aligned, so that the drag area is as tall as the
+                          // bar and not only as tall as the name.
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: BifrostSpace.s8,
+                              children: <Widget>[
+                                const MaestroMark(size: maestroTitleMarkSize),
+                                Flexible(
+                                  child: Text(
+                                    widget.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
