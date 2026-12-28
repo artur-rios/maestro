@@ -155,28 +155,33 @@ dart run tooling/release/verify_release.dart dist
 
 ## Application icon
 
-Every platform's icon is generated from one geometry definition in
-`tooling/packaging/icons/generate_icons.py`, so the Windows `.ico`, the scalable
-SVG and the hicolor PNGs cannot drift apart:
+The icon is Maestro's mark from the design system, Bifrost: its `logos/maestro`
+is the source, rendered there by `tools/icons.mjs` into `logos/maestro/dist/`.
+This repository keeps a byte-for-byte copy of each file it ships, and no build
+or CI job needs Bifrost or Node:
 
-```bash
-python3 tooling/packaging/icons/generate_icons.py
-```
+| Here | From `logos/maestro/dist/` |
+| --- | --- |
+| `windows/runner/resources/app_icon.ico` (16, 20, 24, 32, 40, 48, 64 and 256) | `windows/app_icon.ico` |
+| `tooling/packaging/maestro.svg` | `linux/icon.svg` |
+| `tooling/packaging/icons/maestro-N.png` (16 through 512) | `linux/icon-N.png` |
+| `tooling/packaging/icons/maestro-msix-logo.png` | `windows/msix-logo.png` |
+| `assets/icons/maestro.png` | `linux/icon-256.png` |
+| `assets/brand/mark.png`, with `2.0x` and `3.0x` (the mark shown in the app) | `flutter/mark.png`, with `2.0x` and `3.0x` |
 
-It writes `windows/runner/resources/app_icon.ico` (16 through 256),
-`tooling/packaging/maestro.svg`, `tooling/packaging/icons/maestro-N.png`
-(16 through 1024), and `assets/icons/maestro.png`. The generated files are
-committed, so no build or CI job depends on Python being present; regenerate
-and commit whenever the mark changes.
-`flutter test test/tooling/update_helper_assets_test.dart` fails if a size goes
-missing or the MSIX logo stops pointing at the 1024px source.
+When the mark changes, render it in Bifrost, copy the files as above and refresh
+the pinned fingerprints with
+`dart test_support/icon_fingerprints.dart --write` (the file says how).
+`flutter test test/tooling/update_helper_assets_test.dart` fails if a file is
+not the pinned one or the MSIX logo stops pointing at its source; with Bifrost
+checked out beside this repository it also compares the files byte for byte.
 
 Each platform picks the icon up differently:
 
 | Where | How it resolves |
 | --- | --- |
 | Windows executable, taskbar, installer | `app_icon.ico`, linked into the runner |
-| MSIX tile | `logo_path` in `msix_config`, scaled from the 1024px source |
+| MSIX tile | `logo_path` in `msix_config`, scaled from the 1240px logo |
 | Debian package | the hicolor theme, which the package installs |
 | AppImage | the desktop entry names it, and the window falls back to the bundled copy |
 | `flutter run -d linux` | the bundled copy |
