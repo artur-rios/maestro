@@ -16,9 +16,10 @@ const TerminalStyle maestroTerminalStyle = TerminalStyle(
 /// the cursor and the selection, and an ANSI palette built on Bifrost's dark
 /// tones.
 ///
-/// Each of the sixteen colours reaches 4.5:1 on the background, plain and
-/// selected, so ANSI black is a grey here: text a program prints in it is
-/// read.
+/// Every colour but ANSI black reaches 4.5:1 on the background, plain and
+/// selected. Black is the palette's dark, which programs fill with or print
+/// on a coloured fill: it reaches 4.5:1 as text on every colour but bright
+/// black, and each colour reaches it on a black fill.
 ///
 /// The same tokens return the same instance: xterm lays every line out again
 /// when it is given another.
@@ -43,7 +44,7 @@ TerminalTheme _terminalTheme(MaestroThemeTokens tokens) {
     // what is under them shows only through their transparency.
     cursor: accent.withValues(alpha: 0.75),
     selection: accent.withValues(alpha: 0.25),
-    black: const Color(0xFF9E9E9E),
+    black: const Color(0xFF000000),
     red: tones.error,
     green: tones.success,
     yellow: tones.warning,
@@ -58,6 +59,7 @@ TerminalTheme _terminalTheme(MaestroThemeTokens tokens) {
     brightBlue: const Color(0xFFAFD1FF),
     brightMagenta: const Color(0xFFEBB8F7),
     brightCyan: const Color(0xFF8BE6EC),
+    // Never drawn: xterm 4.0.0 gives colour 15 the colour of `white`.
     brightWhite: neutrals.text,
     searchHitBackground: tones.warning,
     searchHitBackgroundCurrent: accent,

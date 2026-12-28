@@ -8,8 +8,8 @@ import 'package:xterm/xterm.dart';
 
 import '../../test_support/contrast.dart';
 
-/// That each colour reaches AA is the contrast guard's to prove
-/// (`theme/contrast_test.dart`).
+/// That each colour but black reaches AA on the terminal's background is the
+/// contrast guard's to prove (`theme/contrast_test.dart`).
 void main() {
   for (final brightness in Brightness.values) {
     testWidgets(
@@ -51,29 +51,58 @@ void main() {
     }
   });
 
-  test('GivenTheSixteenColours_WhenCompared_ThenNoTwoAreTheSame', () {
+  test('GivenAColouredFill_WhenBlackIsPrintedOnIt_ThenItReachesAA', () {
     final theme = _theme();
+    final fills = {..._ansi(theme)}
+      ..remove('black')
+      ..remove('brightBlack');
 
-    expect(<Color>{
-      theme.black,
-      theme.red,
-      theme.green,
-      theme.yellow,
-      theme.blue,
-      theme.magenta,
-      theme.cyan,
-      theme.white,
-      theme.brightBlack,
-      theme.brightRed,
-      theme.brightGreen,
-      theme.brightYellow,
-      theme.brightBlue,
-      theme.brightMagenta,
-      theme.brightCyan,
-      theme.brightWhite,
-    }, hasLength(16));
+    expect(fills, hasLength(14));
+    expect({
+      for (final MapEntry(key: name, value: fill) in fills.entries)
+        if (contrastRatio(theme.black, fill) case final ratio
+            when ratio < textContrast)
+          name: ratio.toStringAsFixed(2),
+    }, isEmpty);
+  });
+
+  test('GivenABlackFill_WhenAnythingIsPrintedOnIt_ThenItReachesAA', () {
+    final theme = _theme();
+    final colours = {..._ansi(theme), 'foreground': theme.foreground}
+      ..remove('black');
+
+    expect(colours, hasLength(16));
+    expect({
+      for (final MapEntry(key: name, value: colour) in colours.entries)
+        if (contrastRatio(colour, theme.black) case final ratio
+            when ratio < textContrast)
+          name: ratio.toStringAsFixed(2),
+    }, isEmpty);
+  });
+
+  test('GivenTheSixteenColours_WhenCompared_ThenNoTwoAreTheSame', () {
+    expect(_ansi(_theme()).values.toSet(), hasLength(16));
   });
 }
+
+Map<String, Color> _ansi(TerminalTheme theme) => {
+  'black': theme.black,
+  'red': theme.red,
+  'green': theme.green,
+  'yellow': theme.yellow,
+  'blue': theme.blue,
+  'magenta': theme.magenta,
+  'cyan': theme.cyan,
+  'white': theme.white,
+  'brightBlack': theme.brightBlack,
+  'brightRed': theme.brightRed,
+  'brightGreen': theme.brightGreen,
+  'brightYellow': theme.brightYellow,
+  'brightBlue': theme.brightBlue,
+  'brightMagenta': theme.brightMagenta,
+  'brightCyan': theme.brightCyan,
+  'brightWhite': theme.brightWhite,
+};
 
 TerminalTheme _theme() => maestroTerminalThemeOf(
   maestroTheme(Brightness.dark).extension<MaestroThemeTokens>()!,

@@ -232,6 +232,36 @@ final List<_Pair> _pairs = [
       minimum: textContrast,
     ),
   ],
+  // Black is the palette's dark: a fill, or text on a coloured fill.
+  for (final (name, colour) in _terminalColours)
+    if (name != 'black') ...[
+      if (name != 'foreground' && name != 'bright black')
+        (
+          name: 'terminal black on $name',
+          where: 'a coloured bar of a full-screen program',
+          foreground: (theme) => _terminal(theme).black,
+          background: (theme) => colour(_terminal(theme)),
+          minimum: textContrast,
+        ),
+      (
+        name: 'terminal $name on black',
+        where: 'what a program prints on a black fill',
+        foreground: (theme) => colour(_terminal(theme)),
+        background: (theme) => _terminal(theme).black,
+        minimum: textContrast,
+      ),
+    ],
+  (
+    name: 'terminal foreground on black, selected',
+    where: 'what a program prints on a black fill, under the selection',
+    foreground: (theme) => Color.alphaBlend(
+      _terminal(theme).selection,
+      _terminal(theme).foreground,
+    ),
+    background: (theme) =>
+        Color.alphaBlend(_terminal(theme).selection, _terminal(theme).black),
+    minimum: textContrast,
+  ),
   (
     name: 'terminal cursor on its background',
     where: "the terminal's cursor",
@@ -308,6 +338,19 @@ final List<_Pair> _pairs = [
 /// reaches AA in both themes fails the test until it is taken off.
 const Map<String, ({int task, String why})> _pending = {};
 
+/// The pairs that fall under AA for good, each with its reason. One that
+/// reaches AA in both themes fails the test until it is taken off.
+const Map<String, String> _exempt = {
+  'terminal black on its background':
+      "ANSI black is the palette's dark (Decision 6): programs fill with it "
+      'or print it on a coloured fill, never on the default background, '
+      'where no terminal shows it; the pairs with black as a fill and as '
+      'text on each coloured fill are held to AA instead',
+  'terminal black selected':
+      'the same black on the default background, under the selection; the '
+      'default text on a black fill is held to AA under it instead',
+};
+
 /// Every colour pair Maestro composes reaches WCAG AA in both themes
 /// (Global Constraints of the Bifrost redesign).
 void main() {
@@ -331,7 +374,9 @@ void main() {
     () {
       final failing = [
         for (final pair in _pairs)
-          if (!_pending.containsKey(pair.name)) ...failures(pair),
+          if (!_pending.containsKey(pair.name) &&
+              !_exempt.containsKey(pair.name))
+            ...failures(pair),
       ];
 
       expect(failing, isEmpty, reason: failing.join('\n'));
@@ -352,6 +397,22 @@ void main() {
     ];
 
     expect(cleared, isEmpty, reason: cleared.join('\n'));
+  });
+
+  test('GivenTheExemptPairs_WhenMeasured_ThenEachStillNeedsItsExemption', () {
+    final needless = [
+      for (final name in _exempt.keys)
+        if (_pairs.where((pair) => pair.name == name).firstOrNull
+            case final pair?)
+          if (failures(pair).isEmpty)
+            '$name: reaches AA in both themes now, take it off'
+          else
+            ...const <String>[]
+        else
+          '$name: no such pair, take it off',
+    ];
+
+    expect(needless, isEmpty, reason: needless.join('\n'));
   });
 
   test('GivenATranslucentForeground_WhenMeasured_ThenItCountsAsSeenOnItsBackground', () {

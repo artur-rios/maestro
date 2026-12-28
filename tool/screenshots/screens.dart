@@ -314,7 +314,8 @@ const List<(RunLogChannel, String)> _runOutput = <(RunLogChannel, String)>[
 
 /// What the terminal's shell prints: a prompt, a command with coloured
 /// output, bold, and the sixteen ANSI colours in one line, so that each can be
-/// judged on the terminal's background.
+/// judged on the terminal's background; black, which is not meant to show
+/// there, is drawn on a green fill too.
 const String _shellOutput =
     '\x1b[1;32mowner@workstation\x1b[0m:\x1b[1;34m~/projects/maestro\x1b[0m\$ '
     'git status --short --branch\r\n'
@@ -329,7 +330,8 @@ const String _shellOutput =
     '\x1b[36mcyn \x1b[37mwht \x1b[90mBLK \x1b[91mRED \x1b[92mGRN \x1b[93mYEL '
     '\x1b[94mBLU \x1b[95mMAG \x1b[96mCYN \x1b[97mWHT\x1b[0m\r\n'
     '\x1b[1mbold\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4munderline\x1b[0m '
-    '\x1b[7minverse\x1b[0m \x1b[2mdim\x1b[0m\r\n'
+    '\x1b[7minverse\x1b[0m \x1b[2mdim\x1b[0m '
+    '\x1b[30;42mblack on green\x1b[0m\r\n'
     '\x1b[1;32mowner@workstation\x1b[0m:\x1b[1;34m~/projects/maestro\x1b[0m\$ ';
 
 // --- The world --------------------------------------------------------------
