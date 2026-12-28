@@ -30,7 +30,7 @@
 | Dependency | Current | Latest stable | Selected | Source | Reason |
 | --- | --- | --- | --- | --- | --- |
 | archive | 4.2.0 | 4.2.0 | 4.2.0 | [pub.dev 4.2.0](https://pub.dev/packages/archive/versions/4.2.0) | Current resolved version is latest stable. |
-| bifrost_ui | git `234118b` (package version 0.2.0) | 0.2.0 (tag) | git `234118bbda336f699db286c2529340e3a242bd88` | [GitHub mirror, packages/bifrost_ui](https://github.com/artur-rios/bifrost/tree/234118bbda336f699db286c2529340e3a242bd88/packages/bifrost_ui) | The platform's design system (theme, tokens, fonts, shared widgets). A git dependency from the public mirror, which CI fetches without a credential; pinned to a commit of the 0.3.0 line (the dialog layout's `notice`/`canClose`, the mono fallback) until 0.3.0 is tagged, then re-pinned to the tag. |
+| bifrost_ui | git tag `0.3.0` | git tag `0.3.0` | git tag `0.3.0` (`45e50cdeee67678abdf545588bd1cffef9fc7630`) | [GitHub mirror, packages/bifrost_ui](https://github.com/artur-rios/bifrost/tree/0.3.0/packages/bifrost_ui) | The platform's design system (theme, tokens, fonts, shared widgets). A git dependency from the public mirror, which CI fetches without a credential; pinned to a release tag, whose commit `pubspec.lock` records. |
 | crypto | 3.0.7 | 3.0.7 | 3.0.7 | [pub.dev 3.0.7](https://pub.dev/packages/crypto/versions/3.0.7) | Current resolved version is latest stable. |
 | drift | 2.34.4 | 2.34.4 | 2.34.4 | [pub.dev 2.34.4](https://pub.dev/packages/drift/versions/2.34.4) | Current resolved version is latest stable. |
 | drift_flutter | 0.3.1 | 0.3.1 | 0.3.1 | [pub.dev 0.3.1](https://pub.dev/packages/drift_flutter/versions/0.3.1) | Current resolved version is latest stable. |

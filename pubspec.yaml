@@ -37,7 +37,7 @@ dependencies:
     git:
       url: https://github.com/artur-rios/bifrost.git
       path: packages/bifrost_ui
-      ref: 234118bbda336f699db286c2529340e3a242bd88 # 0.3.0 once it is tagged
+      ref: 0.3.0
   drift: 2.36.0
   drift_flutter: ^0.3.1
   sqlite3: ^3.9.1
