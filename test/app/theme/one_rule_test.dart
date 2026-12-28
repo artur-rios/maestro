@@ -86,10 +86,11 @@ void main() {
     'lib/app/maestro_frame.dart': (
       decision: 'Decision 2',
       reason:
-          "the frame's measures: the strips' buttons at an explicit 36 px "
-          '(IconButtonTheme, TextButtonTheme, IconTheme and the one '
-          "ButtonStyle), the navigator's compact rows (ListTileTheme) and "
-          "the dialogs' "
+          "the frame's measures: the strips' buttons at an explicit 36 px, "
+          'in the field radius, with the focus ring inside them '
+          '(IconButtonTheme, TextButtonTheme and the one ButtonStyle), the '
+          "size and colour of their menus' icons (IconTheme), the "
+          "navigator's compact rows (ListTileTheme) and the dialogs' "
           '440 px cap (DialogTheme, Decision 8), given once here',
       writtenBy: null,
       may: {

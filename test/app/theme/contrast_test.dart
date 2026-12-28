@@ -27,8 +27,8 @@ BifrostColors _bifrost(ThemeData theme) => theme.extension<BifrostColors>()!;
 final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
   (
     'titleBarSurface',
-    "the title bar: the window's title, Sign out, the appearance menu's "
-        'icon, the window controls',
+    "the title bar: the window's title, the appearance menu's icon, the "
+        'window controls',
     (theme) => _tokens(theme).titleBarSurface,
   ),
   (
@@ -82,6 +82,13 @@ final List<_Pair> _pairs = [
       minimum: iconContrast,
     ),
   ],
+  (
+    name: 'primary on titleBarSurface',
+    where: "Sign out's words and icon in the title bar",
+    foreground: (theme) => theme.colorScheme.primary,
+    background: (theme) => _tokens(theme).titleBarSurface,
+    minimum: textContrast,
+  ),
   (
     name: 'success on inspectorSurface',
     where:
