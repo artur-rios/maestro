@@ -694,6 +694,28 @@ void main() {
     );
   }
 
+  testWidgets('GivenARun_WhenListed_ThenItsRowIsAsLowAsItsTwoLinesAllow', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Repository()..runs.add(_topology('run-1')),
+      theme: maestroTheme(Brightness.light),
+    );
+
+    // Bifrost's own row is higher, and in the smallest window would push a
+    // running run's row out of view while its output is read.
+    final row = find.byKey(const Key('run-row-run-1'));
+    final lines = tester
+        .widgetList<Text>(find.descendant(of: row, matching: find.byType(Text)))
+        .map((line) => tester.getSize(find.byWidget(line)).height);
+    expect(lines, hasLength(2));
+    expect(
+      tester.getSize(row).height,
+      lines.reduce((a, b) => a + b) + 2 * BifrostSpace.s4,
+    );
+  });
+
   testWidgets('GivenARunsBranch_WhenListed_ThenItIsInMonoAndItsAbsenceIsNot', (
     tester,
   ) async {
