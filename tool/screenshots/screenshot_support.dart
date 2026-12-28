@@ -36,20 +36,15 @@ final List<String> fontsUsed = <String>[];
 ///
 /// The test engine answers any family it does not know with its own box
 /// font, and the first family a style names wins: a `fontFamilyFallback` is
-/// never reached. So every family the application names is registered here:
+/// never reached. So every family the application names first is registered
+/// here:
 ///
 /// - the interface fonts ([_loadInterfaceFont], the one place they are
 ///   chosen): Bifrost's Geist and JetBrains Mono;
 /// - the Material icons, from the Flutter SDK's cache (the file the
 ///   application bundles through `uses-material-design: true`);
 /// - Meslo (`MesloLGM Nerd Font`), the terminal's font, from the
-///   application's own `FontManifest.json`;
-/// - `monospace`, which a Linux desktop resolves through fontconfig (to
-///   DejaVu Sans Mono, usually). Meslo stands in for it: it is drawn from the
-///   same Bitstream Vera outlines. Nothing in `lib/` asks for this family
-///   first any more: the terminal names it only as Meslo's fallback, which is
-///   never reached. It can be taken out, with its note in
-///   `capture_test.dart`.
+///   application's own `FontManifest.json`.
 ///
 /// Fails unless every font is found. Call it once, before the first frame;
 /// calling it again does nothing more.
@@ -76,18 +71,13 @@ Future<void> _loadFonts() async {
       'family still under `fonts:` in pubspec.yaml?',
     );
   }
-  for (final family in <String>['MesloLGM Nerd Font', 'monospace']) {
-    final loader = FontLoader(family);
-    for (final font in meslo.single['fonts']! as List<Object?>) {
-      final asset = (font! as Map<String, Object?>)['asset']! as String;
-      loader.addFont(rootBundle.load(asset));
-    }
-    await loader.load();
+  final loader = FontLoader('MesloLGM Nerd Font');
+  for (final font in meslo.single['fonts']! as List<Object?>) {
+    final asset = (font! as Map<String, Object?>)['asset']! as String;
+    loader.addFont(rootBundle.load(asset));
   }
-  fontsUsed.add(
-    'terminal: MesloLGM Nerd Font (the application bundle); `monospace`: '
-    'Meslo standing in for the desktop monospace font',
-  );
+  await loader.load();
+  fontsUsed.add('terminal: MesloLGM Nerd Font (the application bundle)');
 }
 
 /// The interface fonts: Bifrost's Geist and JetBrains Mono, which every

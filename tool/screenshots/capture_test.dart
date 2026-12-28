@@ -33,9 +33,8 @@
 // appearance preference says light or dark, and the platform says the other.
 //
 // What the pictures cannot show:
-// - The fonts are the application's own (Bifrost's Geist and JetBrains Mono,
-//   Meslo for the terminal). `monospace` is registered too, with Meslo
-//   standing in for it, but nothing drawn asks for it first (see
+// - A font of the desktop's: every text is drawn in the application's own
+//   (Bifrost's Geist and JetBrains Mono, Meslo for the terminal; see
 //   `loadScreenshotFonts`).
 // - A real shell: the terminal's sessions are fakes that write ANSI text.
 // - Hover and pressed states, and the narrow layout (under 720 pixels, which
