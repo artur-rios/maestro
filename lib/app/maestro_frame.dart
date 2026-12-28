@@ -154,6 +154,9 @@ ButtonStyle maestroWindowControlStyle(
 /// The focus ring is drawn inside the button. Bifrost's own is drawn 4 px
 /// outside it, where a strip as high as its buttons has no room and the
 /// window's or the pane's edge would cut it.
+///
+/// A colour it is not given is no property at all, rather than one that
+/// resolves to null: a theme merged under this style then keeps its own.
 ButtonStyle _stripStyle(
   BuildContext context, {
   required Size minimum,
@@ -181,8 +184,10 @@ ButtonStyle _stripStyle(
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     shape: WidgetStatePropertyAll<OutlinedBorder>(shape),
     side: when(WidgetState.focused, ring),
-    overlayColor: when(WidgetState.hovered, hover),
-    foregroundColor: when(WidgetState.hovered, hoverForeground),
+    overlayColor: hover == null ? null : when(WidgetState.hovered, hover),
+    foregroundColor: hoverForeground == null
+        ? null
+        : when(WidgetState.hovered, hoverForeground),
   );
 }
 

@@ -77,6 +77,83 @@ void main() {
     },
   );
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenAStripInThe${brightness.name}Theme_WhenItsButtonsAreDrawn_ThenTheirStateColoursAreBifrosts',
+      (tester) async {
+        const inside = Key('inside');
+        const outside = Key('outside');
+        final buttons = <Widget>[
+          IconButton(onPressed: () {}, icon: const Icon(Icons.add)),
+          const IconButton(onPressed: null, icon: Icon(Icons.remove)),
+          TextButton(onPressed: () {}, child: const Text('on')),
+          const TextButton(onPressed: null, child: Text('off')),
+        ];
+        await tester.pumpWidget(
+          _host(
+            Column(
+              children: <Widget>[
+                MaestroStrip(
+                  child: Row(key: inside, children: buttons),
+                ),
+                Row(key: outside, children: buttons),
+              ],
+            ),
+            brightness: brightness,
+          ),
+        );
+        final strip = tester.element(find.byKey(inside));
+        final page = tester.element(find.byKey(outside));
+
+        for (final (name, themeOf)
+            in <(String, ButtonStyle? Function(BuildContext))>[
+              ('icon', (context) => IconButtonTheme.of(context).style),
+              ('text', (context) => TextButtonTheme.of(context).style),
+            ]) {
+          for (final states in <Set<WidgetState>>[
+            {},
+            {WidgetState.disabled},
+            {WidgetState.hovered},
+            {WidgetState.focused},
+            {WidgetState.pressed},
+          ]) {
+            expect(
+              themeOf(strip)?.foregroundColor?.resolve(states),
+              themeOf(page)?.foregroundColor?.resolve(states),
+              reason: 'the $name button, $states',
+            );
+            expect(
+              themeOf(strip)?.overlayColor?.resolve(states),
+              themeOf(page)?.overlayColor?.resolve(states),
+              reason: "the $name button's overlay, $states",
+            );
+          }
+        }
+        Color? drawn(Key row, Finder content) => tester
+            .widget<RichText>(
+              find
+                  .descendant(
+                    of: find.descendant(of: find.byKey(row), matching: content),
+                    matching: find.byType(RichText),
+                  )
+                  .first,
+            )
+            .text
+            .style
+            ?.color;
+        for (final content in <Finder>[
+          find.byIcon(Icons.add),
+          find.byIcon(Icons.remove),
+          find.text('on'),
+          find.text('off'),
+        ]) {
+          expect(drawn(inside, content), isNotNull);
+          expect(drawn(inside, content), drawn(outside, content));
+        }
+      },
+    );
+  }
+
   for (final scale in <double>[1, 1.5, 2]) {
     testWidgets(
       'GivenTextAt${scale}TimesItsSize_WhenASectionBarIsDrawn_ThenItKeepsItsHeightAndCutsItsTitleWithAnEllipsis',
