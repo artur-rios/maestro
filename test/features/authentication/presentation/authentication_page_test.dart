@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/core/errors/failure.dart';
 import 'package:maestro/core/errors/result.dart';
@@ -1064,6 +1067,494 @@ void main() {
       expect(service.currentSession, isNull);
     },
   );
+
+  for (final width in <double>[760, 900, 1280]) {
+    testWidgets(
+      'GivenTheWindowAt${width.toInt()}Pixels_WhenSignedOut_ThenIdentityAndFormFloatAsTwoPanes',
+      (tester) async {
+        _window(tester, Size(width, 640));
+        await tester.pumpWidget(_testApp(_authenticationService()));
+        await tester.pumpAndSettle();
+
+        Finder paneOf(String key) => find.ancestor(
+          of: find.byKey(Key(key)),
+          matching: find.byType(MaestroPane),
+        );
+        expect(find.byType(MaestroPane), findsNWidgets(2));
+        expect(paneOf('authentication-identity-panel'), findsOneWidget);
+        expect(paneOf('authentication-form-panel'), findsOneWidget);
+        final identity = tester.getRect(
+          paneOf('authentication-identity-panel'),
+        );
+        final form = tester.getRect(paneOf('authentication-form-panel'));
+        const gap = BifrostSizes.panelGap;
+        expect(identity.left, gap);
+        expect(form.left - identity.right, gap);
+        expect(form.right, width - gap);
+        expect(form.width, identity.width);
+        for (final pane in <Rect>[identity, form]) {
+          expect(pane.top, 36, reason: 'right under the title bar');
+          expect(pane.bottom, 640 - gap);
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenTheWindowUnder760Pixels_WhenSignedOut_ThenTheFormIsTheOnePane',
+    (tester) async {
+      _window(tester, const Size(759, 640));
+      await tester.pumpWidget(_testApp(_authenticationService()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MaestroPane), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(MaestroPane)),
+        const Rect.fromLTRB(8, 36, 759 - 8, 640 - 8),
+      );
+    },
+  );
+
+  for (final (form, open, labels) in <(String, String?, List<String>)>[
+    ('SignIn', null, <String>['Email address', 'Password']),
+    (
+      'Recovery',
+      'Recover local account',
+      <String>[
+        'Recovery email address',
+        'Recovery code',
+        'New password',
+        'Confirm new password',
+      ],
+    ),
+    (
+      'Settings',
+      'Authentication settings',
+      <String>['Google OAuth client ID', 'Heimdall scope UUID'],
+    ),
+  ]) {
+    testWidgets(
+      'GivenThe${form}Fields_WhenDrawn_ThenTheirBordersAreTheThemes',
+      (tester) async {
+        await tester.pumpWidget(_testApp(_authenticationService()));
+        await tester.pumpAndSettle();
+        if (open != null) await _press(tester, open);
+
+        final theme = Theme.of(
+          tester.element(find.byKey(const Key('authentication-form-panel'))),
+        ).inputDecorationTheme;
+        for (final label in labels) {
+          final field = find.widgetWithText(TextField, label);
+          expect(
+            tester.widget<TextField>(field).decoration!.border,
+            isNull,
+            reason: '$label has a border of its own',
+          );
+          expect(
+            tester
+                .widget<InputDecorator>(
+                  find.descendant(
+                    of: field,
+                    matching: find.byType(InputDecorator),
+                  ),
+                )
+                .decoration
+                .enabledBorder,
+            theme.enabledBorder,
+            reason: label,
+          );
+          expect(
+            tester.getSize(field).height,
+            BifrostSizes.control,
+            reason: label,
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAuthenticationFailure_WhenShown_ThenItIsAnErrorMessageWithAnIconInItsLiveRegion',
+    (tester) async {
+      await tester.pumpWidget(_testApp(_deniedService()));
+      await tester.pumpAndSettle();
+      await _press(tester, 'Sign in with Windows');
+
+      final box = find.byKey(const Key('authentication-error-feedback'));
+      final feedback = find.descendant(
+        of: box,
+        matching: find.byType(MaestroFeedback),
+      );
+      expect(tester.widget<MaestroFeedback>(feedback).tone, BifrostTone.error);
+      expect(
+        find.descendant(
+          of: feedback,
+          matching: find.byIcon(BifrostTone.error.icon),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: feedback,
+          matching: find.text('Authentication was not successful.'),
+        ),
+        findsOneWidget,
+      );
+      final decoration =
+          tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+      expect(decoration.border!.isUniform, isTrue, reason: 'no coloured edge');
+      final region = tester.widget<Semantics>(
+        find.ancestor(of: box, matching: find.byType(Semantics)).first,
+      );
+      expect(region.properties.liveRegion, isTrue);
+      expect(region.properties.label, 'Authentication error');
+    },
+  );
+
+  testWidgets(
+    'GivenPasswordsThatDiffer_WhenRecovering_ThenTheMessageCarriesTheErrorIcon',
+    (tester) async {
+      await tester.pumpWidget(_testApp(_authenticationService()));
+      await tester.pumpAndSettle();
+      await _mismatchedRecovery(tester);
+
+      _expectErrorMessage(tester, 'New passwords do not match.');
+    },
+  );
+
+  testWidgets(
+    'GivenSettingsThatAreRefused_WhenSaved_ThenTheMessageCarriesTheErrorIcon',
+    (tester) async {
+      await tester.pumpWidget(_testApp(_authenticationService()));
+      await tester.pumpAndSettle();
+      await _refusedSettings(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AuthenticationPage)),
+      );
+      final state = container.read(
+        authenticationSettingsControllerProvider,
+      ) as AuthenticationConfigurationError;
+      _expectErrorMessage(tester, state.message);
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesInTheSmallestWindow_WhenAuthenticationIsBusy_ThenTheIndicatorIsInViewWhereverTheFormIsScrolled',
+      (tester) async {
+        _window(tester, _smallest, textScale: scale);
+        await tester.pumpWidget(
+          _testApp(
+            _authenticationService(
+              operatingSystemAuthentication:
+                  _CompletingOperatingSystemAuthenticator(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Sign in with Windows'));
+        await tester.pump();
+
+        final indicator = find.byType(CircularProgressIndicator);
+        expect(
+          find.bySemanticsLabel('Authentication in progress'),
+          findsOneWidget,
+        );
+        final pane = tester.getRect(
+          find.ancestor(
+            of: find.byKey(const Key('authentication-form-panel')),
+            matching: find.byType(MaestroPane),
+          ),
+        );
+        void expectInView() {
+          final rect = tester.getRect(indicator);
+          expect(rect.top, greaterThanOrEqualTo(pane.top));
+          expect(rect.bottom, lessThanOrEqualTo(pane.bottom));
+        }
+
+        expectInView();
+        await tester.drag(_formScroll, const Offset(0, -2000));
+        await tester.pump();
+        expectInView();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    for (final (name, denied, open, last)
+        in <
+          (String, bool, Future<void> Function(WidgetTester tester)?, String)
+        >[
+          ('SignIn', false, null, 'Authentication settings'),
+          (
+            'Error',
+            true,
+            (tester) => _press(tester, 'Sign in with Windows'),
+            'Authentication settings',
+          ),
+          (
+            'CreateAccount',
+            false,
+            (tester) => _press(tester, 'Create local account'),
+            'Authentication settings',
+          ),
+          (
+            'RecoveryMismatch',
+            false,
+            _mismatchedRecovery,
+            'Authentication settings',
+          ),
+          (
+            'RefusedSettings',
+            false,
+            _refusedSettings,
+            'Save authentication settings',
+          ),
+        ]) {
+      testWidgets(
+        'GivenTextAt${scale}TimesInTheSmallestWindow_WhenThe${name}FormIsShown_ThenItsLastControlIsReachedAndNothingOverflows',
+        (tester) async {
+          _window(tester, _smallest, textScale: scale);
+          await tester.pumpWidget(
+            _testApp(denied ? _deniedService() : _authenticationService()),
+          );
+          await tester.pumpAndSettle();
+          await open?.call(tester);
+
+          final control = find.text(last);
+          await tester.ensureVisible(control);
+          await tester.pumpAndSettle();
+          expect(control.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets(
+      'GivenTextAt${scale}TimesInTheSmallestWindow_WhenRecoveryCodesAreShown_ThenEveryCodeIsReachedAndTheActionStaysInView',
+      (tester) async {
+        _window(tester, _smallest, textScale: scale);
+        await tester.pumpWidget(_testApp(_authenticationService()));
+        await tester.pumpAndSettle();
+        await _createAccount(tester);
+
+        final acknowledge = find.widgetWithText(
+          FilledButton,
+          'Acknowledge recovery codes',
+        );
+        expect(acknowledge.hitTestable(), findsOneWidget);
+        final codes = find.byType(SelectableText);
+        await tester.ensureVisible(codes.last);
+        await tester.pumpAndSettle();
+        expect(codes.last.hitTestable(), findsOneWidget);
+        expect(acknowledge.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenRecoveryCodesPending_WhenLeftByTheBarrierEscapeOrBack_ThenOnlyTheButtonLeavesThem',
+    (tester) async {
+      _window(tester, _smallest);
+      final service = _authenticationService();
+      await tester.pumpWidget(_testApp(service));
+      await tester.pumpAndSettle();
+      await _createAccount(tester);
+      final dialog = find.byType(RecoveryCodeDialog);
+      expect(dialog, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.byType(BifrostDialogLayout)),
+        findsOneWidget,
+      );
+
+      for (final leave in <Future<void> Function()>[
+        () => tester.tapAt(const Offset(20, 320)),
+        () => tester.tapAt(const Offset(880, 620)),
+        () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+        // Unanswered, the system's back would close the application.
+        () async => expect(await tester.binding.handlePopRoute(), isTrue),
+      ]) {
+        await leave();
+        await tester.pumpAndSettle();
+        expect(dialog, findsOneWidget);
+        expect(service.currentSession, isNull);
+      }
+
+      await tester.tap(find.text('Acknowledge recovery codes'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(find.text('Foundation ready'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GivenRecoveryCodesPending_WhenTheTitleBarIsUsed_ThenTheWindowStillAnswers',
+    (tester) async {
+      final window = _RecordingWindow();
+      await tester.pumpWidget(
+        _testApp(_authenticationService(), window: window),
+      );
+      await tester.pumpAndSettle();
+      await _createAccount(tester);
+
+      await tester.tap(find.byTooltip('Minimize Maestro'));
+      await tester.pump();
+      await tester.drag(find.text('Maestro').first, const Offset(40, 0));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Maestro'));
+      await tester.pump();
+
+      expect(window.commands, <String>['minimize', 'beginDrag', 'close']);
+    },
+  );
+
+  for (final (mode, system) in <(ThemeMode, Brightness)>[
+    (ThemeMode.dark, Brightness.light),
+    (ThemeMode.light, Brightness.dark),
+  ]) {
+    testWidgets(
+      'GivenThe${mode.name}AppOnA${system.name}System_WhenRecoveryCodesAreShown_ThenPagePanesDialogAndBarrierFollowTheApp',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = system;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await tester.pumpWidget(
+          _testApp(_authenticationService(), themeMode: mode),
+        );
+        await tester.pumpAndSettle();
+        await _createAccount(tester);
+
+        final theme = maestroTheme(
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        );
+        final colors = theme.extension<BifrostColors>()!;
+        Color? material(Finder of) => tester
+            .widget<Material>(
+              find.descendant(of: of, matching: find.byType(Material)).first,
+            )
+            .color;
+        expect(
+          material(find.byType(AlertDialog)),
+          theme.dialogTheme.backgroundColor,
+        );
+        expect(material(find.byType(MaestroPane).last), colors.background);
+        expect(
+          tester
+              .widget<SelectableText>(find.byType(SelectableText).first)
+              .style,
+          BifrostTextStyles.mono.copyWith(color: colors.text),
+        );
+        final barrier = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .where((barrier) => barrier.color != null)
+            .single
+            .color!;
+        expect(barrier.withValues(alpha: 1), theme.colorScheme.scrim);
+        expect(barrier.a, closeTo(0.54, 0.01));
+      },
+    );
+  }
+}
+
+/// The smallest window Maestro has.
+const Size _smallest = Size(900, 640);
+
+/// The scroll view the authentication form is in.
+final Finder _formScroll = find
+    .ancestor(
+      of: find.byKey(const Key('authentication-form-panel')),
+      matching: find.byType(SingleChildScrollView),
+    )
+    .first;
+
+void _window(WidgetTester tester, Size size, {double textScale = 1}) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// Brings the control called [label] into view and presses it.
+Future<void> _press(WidgetTester tester, String label) async {
+  final control = find.text(label).last;
+  await tester.ensureVisible(control);
+  await tester.pumpAndSettle();
+  await tester.tap(control);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fill(WidgetTester tester, String label, String value) =>
+    tester.enterText(find.widgetWithText(TextField, label), value);
+
+Future<void> _createAccount(WidgetTester tester) async {
+  await _press(tester, 'Create local account');
+  await _fill(tester, 'Email address', 'new@example.com');
+  await _fill(tester, 'Password', 'strong-password');
+  final create = find.widgetWithText(FilledButton, 'Create local account');
+  await tester.ensureVisible(create);
+  await tester.pumpAndSettle();
+  await tester.tap(create);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _mismatchedRecovery(WidgetTester tester) async {
+  await _press(tester, 'Recover local account');
+  await _fill(tester, 'New password', 'replacement-password');
+  await _fill(tester, 'Confirm new password', 'another-password');
+  await _press(tester, 'Recover local account');
+}
+
+Future<void> _refusedSettings(WidgetTester tester) async {
+  await _press(tester, 'Authentication settings');
+  await _fill(tester, 'Google OAuth client ID', 'not a client');
+  await _fill(tester, 'Heimdall scope UUID', 'not a scope');
+  await _press(tester, 'Save authentication settings');
+}
+
+/// [message] is drawn with the error tone's icon, beside its words.
+void _expectErrorMessage(WidgetTester tester, String message) {
+  final feedback = find.ancestor(
+    of: find.text(message),
+    matching: find.byType(MaestroFeedback),
+  );
+  expect(feedback, findsOneWidget);
+  expect(tester.widget<MaestroFeedback>(feedback).tone, BifrostTone.error);
+  expect(
+    find.descendant(
+      of: feedback,
+      matching: find.byIcon(BifrostTone.error.icon),
+    ),
+    findsOneWidget,
+  );
+}
+
+AuthenticationService _deniedService() => _authenticationService(
+  operatingSystemResult: const FailureResult<void>(
+    SecurityFailure(
+      code: 'authentication.operating_system.denied',
+      message: 'Operating-system authentication was denied.',
+    ),
+  ),
+);
+
+final class _RecordingWindow implements DesktopWindowPort {
+  final List<String> commands = <String>[];
+
+  @override
+  Future<void> beginDrag() async => commands.add('beginDrag');
+
+  @override
+  Future<void> minimize() async => commands.add('minimize');
+
+  @override
+  Future<bool> isMaximized() async => false;
+
+  @override
+  Future<void> toggleMaximize() async => commands.add('toggleMaximize');
+
+  @override
+  Future<void> close() async => commands.add('close');
 }
 
 Widget _testApp(
@@ -1077,6 +1568,8 @@ Widget _testApp(
       message: 'Windows credentials are available.',
     ),
   ),
+  ThemeMode themeMode = ThemeMode.system,
+  DesktopWindowPort window = const NoopDesktopWindowPort(),
 }) {
   final appearanceController = AppearanceController(
     repository: _AppearancePreferenceRepository(),
@@ -1094,9 +1587,10 @@ Widget _testApp(
     child: MaterialApp(
       theme: maestroTheme(Brightness.light),
       darkTheme: maestroTheme(Brightness.dark),
+      themeMode: themeMode,
       home: AuthenticationPage(
         appearanceController: appearanceController,
-        window: const NoopDesktopWindowPort(),
+        window: window,
         authenticatedBuilder:
             authenticatedBuilder ?? (_) => const Text('Foundation ready'),
       ),

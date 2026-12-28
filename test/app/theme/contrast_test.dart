@@ -147,10 +147,38 @@ final List<_Pair> _pairs = [
   (
     name: 'error on workspaceSurface',
     where:
-        "an error line: the authentication form's, a run's, the "
-        "workflow editor's",
+        "an error line: a run's, the workflow editor's; the icon of the "
+        "authentication form's and of the startup failure's",
     foreground: (theme) => theme.colorScheme.error,
     background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurface on surfaceContainerLow',
+    where: "the authentication page's identity panel: the name",
+    foreground: (theme) => theme.colorScheme.onSurface,
+    background: (theme) => theme.colorScheme.surfaceContainerLow,
+    minimum: textContrast,
+  ),
+  (
+    name: 'onSurfaceVariant on surfaceContainerLow',
+    where: "the authentication page's identity panel: the line under the name",
+    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+    background: (theme) => theme.colorScheme.surfaceContainerLow,
+    minimum: textContrast,
+  ),
+  (
+    name: 'primary on surfaceContainerLow',
+    where: "the authentication page's identity panel: the icon",
+    foreground: (theme) => theme.colorScheme.primary,
+    background: (theme) => theme.colorScheme.surfaceContainerLow,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'text on the dialog',
+    where: 'the recovery codes, in mono',
+    foreground: (theme) => _bifrost(theme).text,
+    background: (theme) => theme.dialogTheme.backgroundColor!,
     minimum: textContrast,
   ),
   (
@@ -319,7 +347,9 @@ final List<_Pair> _pairs = [
   ),
   (
     name: 'destructive on errorContainer',
-    where: "an error message's coloured edge",
+    where:
+        "an error message's coloured edge; the authentication error's icon "
+        'and border',
     foreground: (theme) => _tokens(theme).destructive,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: iconContrast,

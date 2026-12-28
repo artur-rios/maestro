@@ -42,6 +42,14 @@ ThemeData maestroTheme(Brightness brightness) {
   );
 }
 
+/// The barrier under a dialog a page holds itself: the theme's scrim, as
+/// strong as the one Material lays under a dialog's route.
+Color maestroBarrierColor(BuildContext context) =>
+    Theme.of(context).colorScheme.scrim.withValues(alpha: _barrierOpacity);
+
+/// The opacity of Material's own barrier under a dialog's route.
+const double _barrierOpacity = 0.54;
+
 /// Each of Bifrost's themes with Maestro's tokens added, by the theme they
 /// were added to.
 final Map<ThemeData, ThemeData> _themes = Map<ThemeData, ThemeData>.identity();

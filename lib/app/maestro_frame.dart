@@ -255,7 +255,31 @@ Future<T?> showMaestroDialog<T>({
 }) => showBifrostDialogRoute<T>(
   context: _FrameThemesScope.outsideOf(context),
   barrierDismissible: dismissible,
-  builder: (context) => PopScope(
+  builder: (context) => MaestroDialogFrame(
+    dismissible: dismissible,
+    child: Builder(builder: builder),
+  ),
+);
+
+/// Where a Maestro dialog's [BifrostDialogLayout] sits: centred, no wider
+/// than [maestroDialogMax], and closed by the system's back only when
+/// [dismissible].
+///
+/// [showMaestroDialog] puts it in its route. A dialog a page holds itself,
+/// over a barrier of its own that leaves the title bar free, has it around
+/// its layout.
+final class MaestroDialogFrame extends StatelessWidget {
+  const MaestroDialogFrame({
+    required this.child,
+    this.dismissible = true,
+    super.key,
+  });
+
+  final bool dismissible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
     canPop: dismissible,
     child: BifrostWindowClassScope(
       windowClass: BifrostWindowClass.medium,
@@ -270,10 +294,10 @@ Future<T?> showMaestroDialog<T>({
                 vertical: BifrostSpace.s24,
               ),
             ),
-            child: Builder(builder: builder),
+            child: child,
           ),
         ),
       ),
     ),
-  ),
-);
+  );
+}

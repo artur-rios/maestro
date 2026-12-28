@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:maestro/app/maestro_app.dart';
+import 'package:maestro/app/maestro_startup_failure.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_window_chrome.dart';
 import 'package:maestro/core/errors/result.dart';
@@ -741,16 +742,10 @@ final class _InitializationFailureApp extends StatelessWidget {
       home: MaestroWindowChrome(
         window: window,
         title: 'Maestro',
-        child: const Scaffold(
-          body: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Maestro could not initialize local security or storage services. '
-                'Check local permissions and restart the application.',
-              ),
-            ),
-          ),
+        child: const MaestroStartupFailure(
+          message:
+              'Maestro could not initialize local security or storage services. '
+              'Check local permissions and restart the application.',
         ),
       ),
     );

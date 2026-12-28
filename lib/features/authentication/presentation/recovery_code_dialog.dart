@@ -1,6 +1,12 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Non-dismissible, one-time presentation of newly created recovery codes.
+///
+/// The page that shows it holds it itself, over a barrier of its own and not
+/// in a dialog's route: a route's barrier would cover the title bar, and the
+/// window could not be moved, minimised or closed while the codes are read.
 final class RecoveryCodeDialog extends StatefulWidget {
   const RecoveryCodeDialog({
     required this.recoveryCodes,
@@ -49,37 +55,32 @@ final class _RecoveryCodeDialogState extends State<RecoveryCodeDialog> {
       child: FocusScope.withExternalFocusNode(
         focusScopeNode: _modalFocusScope,
         autofocus: false,
-        child: PopScope(
-          canPop: false,
-          child: Semantics(
-            container: true,
-            label: 'Recovery codes',
-            child: AlertDialog(
-              title: const Text('Record your recovery codes'),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Text(
-                        'These one-use codes are the only way to recover this '
-                        'local account. Store every code somewhere safe before '
-                        'continuing.',
-                      ),
-                      const SizedBox(height: 16),
-                      for (final code in _plaintext)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: SelectableText(
-                            code,
-                            style: const TextStyle(fontFamily: 'monospace'),
-                          ),
-                        ),
-                    ],
+        child: Semantics(
+          container: true,
+          label: 'Recovery codes',
+          child: MaestroDialogFrame(
+            dismissible: false,
+            child: BifrostDialogLayout(
+              title: 'Record your recovery codes',
+              canClose: false,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'These one-use codes are the only way to recover this '
+                    'local account. Store every code somewhere safe before '
+                    'continuing.',
                   ),
-                ),
+                  const SizedBox(height: BifrostSpace.s16),
+                  for (final code in _plaintext)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: BifrostSpace.s4,
+                      ),
+                      child: SelectableText(code, style: maestroMono(context)),
+                    ),
+                ],
               ),
               actions: <Widget>[
                 FilledButton(

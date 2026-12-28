@@ -133,27 +133,6 @@ void main() {
         'a radius typed by hand': 1,
       },
     ),
-    // Task 5: authentication, the recovery codes, the appearance
-    // selector, the startup failure.
-    'lib/features/authentication/presentation/authentication_page.dart': (
-      task: 5,
-      what:
-          "every field's OutlineInputBorder, the error lines' TextStyle, "
-          "the message box's radius",
-      counts: {
-        'a text style built by hand': 2,
-        'an input border built by hand': 8,
-        'a radius typed by hand': 1,
-      },
-    ),
-    'lib/features/authentication/presentation/recovery_code_dialog.dart': (
-      task: 5,
-      what: "the codes' monospace style",
-      counts: {
-        'a text style built by hand': 1,
-        'a font family named by hand': 1,
-      },
-    ),
     // Task 6: the workspace and the project tools.
     'lib/features/projects/presentation/project_workspace_page.dart': (
       task: 6,

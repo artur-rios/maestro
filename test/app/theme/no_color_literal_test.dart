@@ -76,13 +76,8 @@ void main() {
   /// [forbidden]. The list only shrinks: a count that goes up fails, one
   /// that goes down fails until it is lowered here, and a file that no
   /// longer breaks the rule until it is taken off.
-  const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    'lib/features/authentication/presentation/authentication_page.dart': (
-      task: 5,
-      what: "the recovery codes' black barrier",
-      counts: {'a colour literal': 1},
-    ),
-  };
+  const pending =
+      <String, ({int task, String what, Map<String, int> counts})>{};
 
   /// The application's own sources by their path from the package's root,
   /// with `/` on every platform, each with its comment lines taken out.
