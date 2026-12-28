@@ -2,6 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../test_support/pending_counts.dart';
+
+/// The exceptions named for good, by file: see `permanent` below.
+typedef _Exceptions =
+    Map<
+      String,
+      ({String decision, String reason, int? writtenBy, Map<String, int?> may})
+    >;
+
 /// Bifrost's one rule (`docs/adopting.md` in Bifrost, Decision 14 of the
 /// Bifrost redesign, `docs/superpowers/plans/2026-12-27-bifrost-redesign.md`):
 /// Maestro changes its look through the theme and the shared widgets, never
@@ -24,16 +33,20 @@ void main() {
   final forbidden = <String, RegExp>{
     // `FilledButton.styleFrom(` and its dot shorthand `.styleFrom(`.
     'a button styled by hand': RegExp(r'\bstyleFrom\s*\('),
-    'a ButtonStyle built by hand': RegExp(r'\bButtonStyle\s*\('),
+    'a ButtonStyle built by hand': RegExp(
+      r'\bButtonStyle\s*(?:\.\s*new\s*)?\(',
+    ),
     // A style given as a dot shorthand (`style: .styleFrom(…)`,
-    // `style: const .new(…)`): the context type names the class.
-    'a style as a dot shorthand': RegExp(r'\bstyle\s*:\s*(?:const\s+)?\.\s*\w'),
+    // `labelStyle: const .new(…)`): the context type names the class.
+    'a style as a dot shorthand': RegExp(
+      r'\b\w*[sS]tyle\s*:\s*(?:const\s+)?\.\s*\w',
+    ),
     // `Theme` cannot be built without `data`, wherever it is passed.
-    'a theme overridden for a subtree': RegExp(r'\bTheme\s*\('),
+    'a theme overridden for a subtree': RegExp(r'\bTheme\s*(?:\.\s*new\s*)?\('),
     // IconTheme, ListTileTheme, FilledButtonTheme and the rest of their
     // kind, built or merged; not `BifrostTheme.light(`.
     'a component theme overridden for a subtree': RegExp(
-      r'\b[A-Z]\w*Theme\s*(?:\.\s*merge\s*)?\(',
+      r'\b[A-Z]\w*Theme\s*(?:\.\s*(?:merge|new)\s*)?\(',
     ),
     // ThemeData and every component's …ThemeData, built or derived.
     'a ThemeData built by hand': RegExp(r'\b\w*ThemeData\s*(?:\.\s*\w+\s*)?\('),
@@ -41,7 +54,7 @@ void main() {
       r'(?:\bTheme\s*\.\s*of\s*\([^)]*\)|\b\w*[tT]heme|\bcolorScheme)'
       r'\s*\.\s*copyWith\s*\(',
     ),
-    'a text style built by hand': RegExp(r'\bTextStyle\s*\('),
+    'a text style built by hand': RegExp(r'\bTextStyle\s*(?:\.\s*new\s*)?\('),
     'a font weight typed by hand': RegExp(
       r'\bFontWeight\s*\.|\bfontWeight\s*:\s*(?:const\s+)?\.\s*\w',
     ),
@@ -65,66 +78,62 @@ void main() {
 
   /// The exceptions named for good, each with its Decision and the patterns
   /// of [forbidden] it may match: a count pins how many times, null allows
-  /// any number until the task that writes it pins one. An exception a later
-  /// task writes carries that task in `writtenBy`; once written, the task
-  /// takes `writtenBy` off (the scan says so) and the count holds.
-  const permanent =
-      <
-        String,
-        ({
-          String decision,
-          String reason,
-          int? writtenBy,
-          Map<String, int?> may,
-        })
-      >{
-        'lib/app/maestro_frame.dart': (
-          decision: 'Decision 2',
-          reason:
-              "the frame's measures: the strips' icon buttons at an explicit "
-              "36 px and the navigator's compact rows, given once here",
-          writtenBy: 3,
-          may: {
-            'a component theme overridden for a subtree': null,
-            'a button styled by hand': null,
-            'a ButtonStyle built by hand': null,
-          },
-        ),
-        'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
-          decision: 'Decision 6',
-          reason:
-              "the dock is drawn under Maestro's dark theme in both "
-              'brightnesses, by one Theme(data:)',
-          writtenBy: 4,
-          may: {'a theme overridden for a subtree': 1},
-        ),
-        'lib/features/projects/presentation/project_workspace_page.dart': (
-          decision: 'Decision 11',
-          reason:
-              "the permanent-delete confirmation's filled button in the "
-              'destructive colour (Bifrost has no danger style)',
-          writtenBy: null,
-          may: {'a button styled by hand': 1},
-        ),
-      };
+  /// any number, only until the task that writes it pins one. An exception a
+  /// later task writes carries that task in `writtenBy`; once written, the
+  /// task takes `writtenBy` off and pins every count (the scan asks for
+  /// both), and the counts hold.
+  const _Exceptions permanent = {
+    'lib/app/maestro_frame.dart': (
+      decision: 'Decision 2',
+      reason:
+          "the frame's measures: the strips' icon buttons at an explicit "
+          "36 px and the navigator's compact rows, given once here",
+      writtenBy: 3,
+      may: {
+        'a component theme overridden for a subtree': null,
+        'a button styled by hand': null,
+        'a ButtonStyle built by hand': null,
+      },
+    ),
+    'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
+      decision: 'Decision 6',
+      reason:
+          "the dock is drawn under Maestro's dark theme in both "
+          'brightnesses, by one Theme(data:)',
+      writtenBy: 4,
+      may: {'a theme overridden for a subtree': 1},
+    ),
+    'lib/features/projects/presentation/project_workspace_page.dart': (
+      decision: 'Decision 11',
+      reason:
+          "the permanent-delete confirmation's filled button in the "
+          'destructive colour (Bifrost has no danger style)',
+      writtenBy: null,
+      may: {'a button styled by hand': 1},
+    ),
+  };
 
   /// The files that still restyle by hand today, each with the task of the
-  /// plan that clears it. The list only shrinks: a file that no longer
-  /// breaks the rule (beyond its permanent exception) fails the test until
-  /// it is taken off.
-  const pending = <String, ({int task, String what})>{
+  /// plan that clears it and how many times it matches each pattern of
+  /// [forbidden], beyond its permanent exception. The list only shrinks: a
+  /// count that goes up fails, one that goes down fails until it is lowered
+  /// here, and a file that no longer breaks the rule until it is taken off.
+  const pending = <String, ({int task, String what, Map<String, int> counts})>{
     // Task 3: the frame.
     'lib/app/maestro_window_chrome.dart': (
       task: 3,
       what: "the window controls' ButtonStyle",
+      counts: {'a ButtonStyle built by hand': 1},
     ),
     'lib/app/workbench_inspector.dart': (
       task: 3,
       what: "the values' font weight",
+      counts: {'a font weight typed by hand': 1},
     ),
     'lib/app/workbench_status_bar.dart': (
       task: 3,
       what: "the strip's fallback text style",
+      counts: {'a text style built by hand': 1},
     ),
     // Task 4: the terminal dock and the run output's box; the rest of
     // the active runs is Task 7's.
@@ -133,12 +142,25 @@ void main() {
       what:
           "the tab's styleFrom, the selected tab's weight, Meslo's "
           "TextStyle and family, a session message's radius",
+      counts: {
+        'a button styled by hand': 1,
+        'a text style built by hand': 1,
+        'a font weight typed by hand': 2,
+        'a font family named by hand': 1,
+        'a radius typed by hand': 1,
+      },
     ),
     'lib/features/runs/presentation/active_runs_panel.dart': (
       task: 7,
       what:
           "the output box's monospace family and radius (Task 4); the "
           "error lines' TextStyle, the run card's radius and bold title",
+      counts: {
+        'a text style built by hand': 2,
+        'a font weight typed by hand': 1,
+        'a font family named by hand': 1,
+        'a radius typed by hand': 2,
+      },
     ),
     // Task 5: authentication, the recovery codes, the appearance
     // selector, the startup failure.
@@ -147,10 +169,19 @@ void main() {
       what:
           "every field's OutlineInputBorder, the error lines' TextStyle, "
           "the message box's radius",
+      counts: {
+        'a text style built by hand': 2,
+        'an input border built by hand': 8,
+        'a radius typed by hand': 1,
+      },
     ),
     'lib/features/authentication/presentation/recovery_code_dialog.dart': (
       task: 5,
       what: "the codes' monospace style",
+      counts: {
+        'a text style built by hand': 1,
+        'a font family named by hand': 1,
+      },
     ),
     // Task 6: the workspace and the project tools.
     'lib/features/projects/presentation/project_workspace_page.dart': (
@@ -158,11 +189,13 @@ void main() {
       what:
           "the navigator rows' and actions' VisualDensity.compact (Task 3's "
           "frame piece), the lifecycle messages' radius",
+      counts: {'a density typed by hand': 6, 'a radius typed by hand': 2},
     ),
     // Task 7: run start, active runs, delivery.
     'lib/features/runs/presentation/run_start_panel.dart': (
       task: 7,
       what: "the summary box's radius",
+      counts: {'a radius typed by hand': 1},
     ),
     // Task 8: workflows, foundation, history, updates.
     'lib/features/workflows/presentation/workflow_editor_page.dart': (
@@ -170,6 +203,11 @@ void main() {
       what:
           "the save button's styleFrom, the error line's TextStyle, the "
           "feedback's radius",
+      counts: {
+        'a button styled by hand': 1,
+        'a text style built by hand': 1,
+        'a radius typed by hand': 1,
+      },
     ),
   };
 
@@ -194,18 +232,87 @@ void main() {
   int count(String source, String what) =>
       forbidden[what]!.allMatches(source).length;
 
+  /// The patterns the file at [path] may match by its permanent exception
+  /// and matches more often in [source] than pinned.
+  List<String> overused(String path, String source) => [
+    for (final MapEntry(key: what, value: times)
+        in (permanent[path]?.may ?? const <String, int?>{}).entries)
+      if (times != null && count(source, what) > times)
+        '$path: $what ${count(source, what)} times, allowed $times',
+  ];
+
   /// What [source], the file at [path], writes that its permanent exception
   /// does not allow: every pattern it is not named for, and a named one
-  /// matched another number of times than pinned.
-  List<String> offences(String path, String source) {
-    final may = permanent[path]?.may ?? const <String, int?>{};
-    return [
-      for (final what in matches(source))
-        if (!may.containsKey(what))
-          '$path: $what'
-        else if (may[what] case final times? when count(source, what) > times)
-          '$path: $what ${count(source, what)} times, allowed $times',
-    ];
+  /// matched more often than pinned.
+  List<String> offences(String path, String source) => [
+    for (final what in matches(source))
+      if (!(permanent[path]?.may.containsKey(what) ?? false)) '$path: $what',
+    ...overused(path, source),
+  ];
+
+  /// How the file at [path], on the [pending] list, differs from the counts
+  /// pinned there; its permanent exception is held to its own count.
+  List<String> pendingProblems(String path, String source) => [
+    ...overused(path, source),
+    ...pendingCountProblems(
+      path: path,
+      task: pending[path]!.task,
+      expected: pending[path]!.counts,
+      found: {
+        for (final what in matches(source))
+          if (!(permanent[path]?.may.containsKey(what) ?? false))
+            what: count(source, what),
+      },
+    ),
+  ];
+
+  /// The complement of the scan: an exception no longer used, or used
+  /// another number of times than pinned, is an allowance the next change
+  /// could use unnoticed. One a later task writes is not there yet; once it
+  /// is, that task takes `writtenBy` off and pins every count.
+  List<String> exceptionProblems(
+    _Exceptions exceptions,
+    Map<String, String> all,
+  ) {
+    final wrong = <String>[];
+    for (final MapEntry(
+          key: path,
+          value: (:decision, reason: _, :writtenBy, :may),
+        )
+        in exceptions.entries) {
+      final source = all[path];
+      final used =
+          source != null && may.keys.any((what) => count(source, what) > 0);
+      if (writtenBy != null) {
+        if (used) {
+          wrong.add(
+            '$path ($decision): written now; take off its writtenBy '
+            '(Task $writtenBy) and pin its counts',
+          );
+        }
+        continue;
+      }
+      if (source == null) {
+        wrong.add('$path ($decision): no such file');
+        continue;
+      }
+      for (final MapEntry(key: what, value: times) in may.entries) {
+        final found = count(source, what);
+        if (found == 0) {
+          wrong.add(
+            '$path ($decision): $what 0 times, named $times; take it off',
+          );
+        } else if (times == null) {
+          wrong.add(
+            '$path ($decision): $what $found times with no count; the task '
+            'that wrote the file (Task 3 for the frame) pins it to $found',
+          );
+        } else if (found != times) {
+          wrong.add('$path ($decision): $what $found times, named $times');
+        }
+      }
+    }
+    return wrong;
   }
 
   test(
@@ -215,7 +322,16 @@ void main() {
         'OutlinedButton.styleFrom(minimumSize: const Size(48, 48))',
         'style: .styleFrom(minimumSize: const Size(48, 48)),',
         'style: const .new(fontSize: 12),',
+        'labelStyle: const .new(fontSize: 12),',
+        'hintStyle: .new(color: c),',
+        'textStyle: .lerp(a, b, t),',
         'ButtonStyle(backgroundColor: x)',
+        'ButtonStyle.new(backgroundColor: x)',
+        'Theme.new(data: theme, child: x)',
+        'ListTileTheme.new(dense: true, child: x)',
+        'FilledButtonThemeData.new(style: s)',
+        'TextStyle.new(fontSize: 12)',
+        'const TextStyle . new(fontSize: 12)',
         'Theme(data: theme, child: x)',
         'Theme(\n  key: k,\n  data: theme,\n  child: x,\n)',
         'IconTheme(data: d, child: x)',
@@ -269,6 +385,10 @@ void main() {
         'final tokens = MaestroThemeTokens(',
         'style: Theme.of(context).textTheme.bodyMedium,',
         'style: BifrostTextStyles.mono,',
+        'labelStyle: BifrostTextStyles.mono,',
+        'hintStyle: Theme.of(context).textTheme.bodySmall,',
+        'final TextStyle? style;',
+        'BifrostTheme.of(context)',
         'theme.textTheme.labelSmall?.copyWith(color: scheme.onSurface)',
         'BorderRadius.circular(BifrostRadius.card)',
         'Radius.circular(BifrostRadius.field)',
@@ -309,7 +429,7 @@ void main() {
   test('GivenTheFilesStillListed_WhenScanned_ThenEachStillRestylesByHand', () {
     final all = sources();
     final cleared = [
-      for (final MapEntry(key: path, value: (:task, what: _))
+      for (final MapEntry(key: path, value: (:task, what: _, counts: _))
           in pending.entries)
         if (!all.containsKey(path))
           '$path (Task $task): no such file, remove me from the list'
@@ -319,6 +439,42 @@ void main() {
     ];
 
     expect(cleared, isEmpty, reason: cleared.join('\n'));
+  });
+
+  test(
+    'GivenTheFilesStillListed_WhenScanned_ThenEachBreaksTheRuleAsOftenAsPinned',
+    () {
+      final all = sources();
+      final problems = [
+        for (final path in pending.keys)
+          if (all[path] case final source?) ...pendingProblems(path, source),
+      ];
+
+      expect(problems, isEmpty, reason: problems.join('\n'));
+    },
+  );
+
+  test('GivenAListedFile_WhenItsBreaksChange_ThenItsCountsMustFollow', () {
+    List<String> problems(Map<String, int> found) => pendingCountProblems(
+      path: 'lib/a.dart',
+      task: 7,
+      expected: const {'a radius': 2, 'a weight': 1},
+      found: found,
+    );
+
+    expect(problems({'a radius': 2, 'a weight': 1}), isEmpty);
+    expect(problems({'a radius': 3, 'a weight': 1, 'a theme': 1}), [
+      'lib/a.dart (Task 7): a radius, expected 2, found 3: a listed file may not break '
+          'the rule more than it did; take the new one out',
+      'lib/a.dart (Task 7): a theme, expected 0, found 1: a listed file may not break '
+          'the rule more than it did; take the new one out',
+    ]);
+    expect(problems({'a radius': 1}), [
+      'lib/a.dart (Task 7): a radius, expected 2, found 1: lower the number to 1 in the '
+          'pending list',
+      'lib/a.dart (Task 7): a weight, expected 1, found 0: take this pattern off the '
+          'pending list, and the file with its last one',
+    ]);
   });
 
   test(
@@ -335,45 +491,49 @@ void main() {
       expect(offences(path, '$one; ButtonStyle(x)'), [
         '$path: a ButtonStyle built by hand',
       ]);
+      expect(
+        overused(path, '$one; $one'),
+        hasLength(1),
+        reason: 'the bound holds while the file is on the pending list too',
+      );
     },
   );
 
   test('GivenThePermanentExceptions_WhenScanned_ThenEachIsUsedAsNamed', () {
-    // The complement: an exception no longer used, or used another number
-    // of times than pinned, is an allowance the next change could use
-    // unnoticed. One a later task writes is not there yet; once it is,
-    // that task takes `writtenBy` off.
-    final all = sources();
-    final wrong = <String>[];
-    for (final MapEntry(
-          key: path,
-          value: (:decision, reason: _, :writtenBy, :may),
-        )
-        in permanent.entries) {
-      final source = all[path];
-      final used =
-          source != null && may.keys.any((what) => count(source, what) > 0);
-      if (writtenBy != null) {
-        if (used) {
-          wrong.add(
-            '$path ($decision): written now; take off its writtenBy '
-            '(Task $writtenBy) and pin its counts',
-          );
-        }
-        continue;
-      }
-      if (source == null) {
-        wrong.add('$path ($decision): no such file');
-        continue;
-      }
-      for (final MapEntry(key: what, value: times) in may.entries) {
-        final found = count(source, what);
-        if (found == 0 || (times != null && found != times)) {
-          wrong.add('$path ($decision): $what $found times, named $times');
-        }
-      }
-    }
+    final wrong = exceptionProblems(permanent, sources());
 
     expect(wrong, isEmpty, reason: wrong.join('\n'));
   });
+
+  test(
+    'GivenAWrittenExceptionWithNoCount_WhenScanned_ThenItsTaskIsToldToPinIt',
+    () {
+      const path = 'lib/app/maestro_frame.dart';
+      const styled = 'a button styled by hand';
+      const all = {path: 'IconButton.styleFrom(); IconButton.styleFrom();'};
+      _Exceptions frame({required int? writtenBy, required int? times}) => {
+        path: (
+          decision: 'Decision 2',
+          reason: 'a sample',
+          writtenBy: writtenBy,
+          may: {styled: times},
+        ),
+      };
+
+      expect(
+        exceptionProblems(frame(writtenBy: 3, times: null), const {}),
+        isEmpty,
+        reason: 'not written yet',
+      );
+      expect(exceptionProblems(frame(writtenBy: 3, times: null), all), [
+        '$path (Decision 2): written now; take off its writtenBy (Task 3) '
+            'and pin its counts',
+      ]);
+      expect(exceptionProblems(frame(writtenBy: null, times: null), all), [
+        '$path (Decision 2): $styled 2 times with no count; the task that '
+            'wrote the file (Task 3 for the frame) pins it to 2',
+      ]);
+      expect(exceptionProblems(frame(writtenBy: null, times: 2), all), isEmpty);
+    },
+  );
 }

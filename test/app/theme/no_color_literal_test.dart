@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../test_support/pending_counts.dart';
+
 /// Bifrost's one rule, for colours (Decision 14 of the Bifrost redesign,
 /// `docs/superpowers/plans/2026-12-27-bifrost-redesign.md`): every colour
 /// comes from the theme, `Theme.of(context)`, `BifrostColors.of(context)` or
@@ -25,23 +27,35 @@ void main() {
   /// What no file outside the theme files may write, and why.
   final forbidden = <String, RegExp>{
     // `Color(0x…)`, `Colors.red`, `Colors.transparent`, `Color.fromARGB(…)`,
-    // `Color.fromRGBO(…)`; not `BifrostColors.of`, `Color.lerp` or a variable
-    // of type `Color`.
+    // `CupertinoColors.white`, `MaterialColor(…)`, `ColorSwatch<int>(…)`; not
+    // `BifrostColors.of`, a variable of type `Color`, or `Color.lerp`, which
+    // is a derivation (below).
     'a colour literal': RegExp(
-      r'\bColors?\s*\.\s*(?!of\b|lerp\b)[a-zA-Z]|\bColor\s*\(|\bColor\s*\.\s*from',
+      r'\b(?:Cupertino)?Colors?\s*\.\s*(?!of\b|lerp\b)[a-zA-Z]|'
+      r'\bColor\s*\(|'
+      r'\b(?:Material(?:Accent)?Color|ColorSwatch|CupertinoDynamicColor)\b'
+      r'\s*(?:<[^>]*>\s*)?(?:\.\s*\w+\s*)?\(',
     ),
-    // The same, written as a dot shorthand (`color: .fromARGB(…)`,
-    // `backgroundColor: const .new(…)`): the context type names the class,
-    // so the pattern above never sees it. Not `alignment: .center` or
-    // `padding: .all(8)`, which name no colour.
+    // The same, written as a dot shorthand: the context type names the
+    // class, so the pattern above never sees it. Given to a parameter
+    // (`backgroundColor: const .new(…)`), to something declared a `Color`
+    // (`final Color c = .new(…)`, `Color get c => .new(…)`), either of them
+    // at once or as a branch (`color: on ? .new(…) : null`), or anywhere by
+    // a constructor only a colour has (`[.fromARGB(…)]`). Not
+    // `alignment: .center` or `padding: .all(8)`, which name no colour.
     'a colour as a dot shorthand': RegExp(
-      r'\b\w*[cC]olor\s*:\s*(?:const\s+)?\.\s*\w',
+      r'(?:\b\w*[cC]olor\s*:|'
+      r'\bColor\??\s+(?:get\s+)?\w+\s*(?:\([^()]*\)\s*)?=>?)'
+      // What comes before the branch, its calls taken whole.
+      r'\s*(?:(?:[^,;(){}]|\((?:[^()]|\([^()]*\))*\))*?(?:\?\s+|:\s*))?'
+      r'(?:const\s+)?\.\s*\w|'
+      r'(?<!\bColor\s*)\.\s*from(?:ARGB|RGBO)\s*\(',
     ),
     // A colour derived from another is a colour of the application's own,
     // however it is spelled.
     'a colour derived by hand': RegExp(
       r'\.\s*with(?:Values|Opacity|Alpha|Red|Green|Blue)\s*\(|'
-      r'\bHS[LV]Color\b|\bColor\s*\.\s*alphaBlend\b',
+      r'\bHS[LV]Color\b|\bColor\s*\.\s*(?:alphaBlend|lerp)\b',
     ),
   };
 
@@ -58,28 +72,35 @@ void main() {
   };
 
   /// The files that still name a colour today, each with the task of the
-  /// plan that clears it. The list only shrinks: a file that no longer
-  /// breaks the rule fails the test until it is taken off.
-  const pending = <String, ({int task, String what})>{
+  /// plan that clears it and how many times it matches each pattern of
+  /// [forbidden]. The list only shrinks: a count that goes up fails, one
+  /// that goes down fails until it is lowered here, and a file that no
+  /// longer breaks the rule until it is taken off.
+  const pending = <String, ({int task, String what, Map<String, int> counts})>{
     'lib/app/maestro_window_chrome.dart': (
       task: 3,
       what: "the window controls' transparent overlay",
+      counts: {'a colour literal': 1},
     ),
     'lib/app/workbench_inspector.dart': (
       task: 3,
       what: "the inspector's transparent Material",
+      counts: {'a colour literal': 1},
     ),
     'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
       task: 4,
       what: "an unselected tab's transparent fill",
+      counts: {'a colour literal': 1},
     ),
     'lib/features/runs/presentation/active_runs_panel.dart': (
       task: 4,
       what: "the output box's three fallback colours",
+      counts: {'a colour literal': 3},
     ),
     'lib/features/authentication/presentation/authentication_page.dart': (
       task: 5,
       what: "the recovery codes' black barrier",
+      counts: {'a colour literal': 1},
     ),
   };
 
@@ -117,6 +138,16 @@ void main() {
     ];
   }
 
+  /// How the file at [path], on the [pending] list, differs from the counts
+  /// pinned there. No listed file has a permanent exception too.
+  List<String> pendingProblems(String path, String source) =>
+      pendingCountProblems(
+        path: path,
+        task: pending[path]!.task,
+        expected: pending[path]!.counts,
+        found: {for (final what in matches(source)) what: count(source, what)},
+      );
+
   test(
     'GivenEachWayOfWritingAColour_WhenItIsWritten_ThenAPatternCatchesIt',
     () {
@@ -137,6 +168,27 @@ void main() {
         'HSLColor.fromColor(c).withLightness(0.5).toColor()',
         'final hsv = HSVColor.fromColor(c);',
         'Color.alphaBlend(a, b)',
+        'Color.lerp(a, b, 0.5)',
+        'Color.new(0xFF000000)',
+        'MaterialColor(0xFF000000, swatch)',
+        'MaterialColor.new(0xFF000000, swatch)',
+        'MaterialAccentColor(0xFF000000, swatch)',
+        'ColorSwatch(0xFF000000, swatch)',
+        'const ColorSwatch<int>(0xFF000000, <int, Color>{})',
+        'CupertinoColors.systemRed',
+        'CupertinoColors.white',
+        'CupertinoDynamicColor.withBrightness(color: a, darkColor: b)',
+        'final Color c = .fromARGB(255, 0, 0, 0);',
+        'const Color c = .new(0xFF000000);',
+        'static const Color? c = const .new(0xFF000000);',
+        'Color get edge => .new(0xFF000000);',
+        'Color edge(bool on) => .new(0xFF000000);',
+        'final Color c = on ? a : .new(0xFF000000);',
+        'color: cond ? .new(0xFF000000) : null,',
+        'color: cond ? null : .new(0xFF000000),',
+        'color: isOn(context, 1) ? const .new(0xFF000000) : null,',
+        'color: given ?? .new(0xFF000000),',
+        '[.fromARGB(255, 0, 0, 0), .fromRGBO(0, 0, 0, 1)]',
       ];
 
       expect(
@@ -158,8 +210,15 @@ void main() {
         'Theme.of(context).colorScheme.error',
         'MaestroThemeTokens.of(context).destructive',
         'final Color foreground = scheme.primary;',
-        'Color.lerp(a, b, t)',
         'alignment: .center,',
+        'color: on ? scheme.primary : scheme.error,',
+        'color: theme?.primary ?? scheme.primary,',
+        'color: on ? scheme.primary : null, alignment: .center,',
+        'color: pick(context, alignment: .center),',
+        'final Color c = on ? scheme.primary : scheme.error;',
+        'final Color? background;',
+        'Color edge(ColorScheme scheme) => scheme.outline;',
+        'Border.fromBorderSide(side)',
         'padding: .all(8),',
         'color: scheme.primary,',
         'colorScheme: scheme,',
@@ -200,7 +259,7 @@ void main() {
   test('GivenTheFilesStillListed_WhenScanned_ThenEachStillNamesAColour', () {
     final all = sources();
     final cleared = [
-      for (final MapEntry(key: path, value: (:task, what: _))
+      for (final MapEntry(key: path, value: (:task, what: _, counts: _))
           in pending.entries)
         if (!all.containsKey(path))
           '$path (Task $task): no such file, remove me from the list'
@@ -210,6 +269,19 @@ void main() {
 
     expect(cleared, isEmpty, reason: cleared.join('\n'));
   });
+
+  test(
+    'GivenTheFilesStillListed_WhenScanned_ThenEachBreaksTheRuleAsOftenAsPinned',
+    () {
+      final all = sources();
+      final problems = [
+        for (final path in pending.keys)
+          if (all[path] case final source?) ...pendingProblems(path, source),
+      ];
+
+      expect(problems, isEmpty, reason: problems.join('\n'));
+    },
+  );
 
   test(
     'GivenThePermanentExceptions_WhenScanned_ThenEachIsStillUsedAsNamed',
