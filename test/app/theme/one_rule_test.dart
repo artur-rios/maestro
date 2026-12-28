@@ -122,12 +122,6 @@ void main() {
   /// count that goes up fails, one that goes down fails until it is lowered
   /// here, and a file that no longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    // Task 3: the frame.
-    'lib/app/workbench_status_bar.dart': (
-      task: 3,
-      what: "the strip's fallback text style",
-      counts: {'a text style built by hand': 1},
-    ),
     // Task 4: the terminal dock and the run output's box; the rest of
     // the active runs is Task 7's.
     'lib/features/terminal/presentation/workbench_terminal_dock.dart': (

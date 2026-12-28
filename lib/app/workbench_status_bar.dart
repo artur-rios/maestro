@@ -1,7 +1,9 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Compact workbench context that remains visible across destinations.
+/// Compact workbench context that remains visible across destinations: a flat
+/// strip on the ground, in muted text (Decision 5 of the Bifrost redesign).
 final class WorkbenchStatusBar extends StatelessWidget {
   const WorkbenchStatusBar({
     required this.projectName,
@@ -18,18 +20,8 @@ final class WorkbenchStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final tokens = MaestroThemeTokens.of(context);
-    final foreground = tokens.statusBarSurface == scheme.primary
-        ? scheme.onPrimary
-        : tokens.statusBarSurface == scheme.primaryContainer
-        ? scheme.onPrimaryContainer
-        : scheme.onSurface;
-    final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      color: foreground,
-      height: 1,
-    );
+    final colors = BifrostColors.of(context);
     final selectedProjectName = projectName;
     final selectedProjectStatus = projectStatus;
     final contextLabel = selectedProjectName == null
@@ -40,38 +32,53 @@ final class WorkbenchStatusBar extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: 'Workbench status. $contextLabel. $terminalShortcut.',
-      child: Container(
+      child: SizedBox(
         height: tokens.statusBarHeight,
         width: double.infinity,
-        decoration: BoxDecoration(
+        child: ColoredBox(
           color: tokens.statusBarSurface,
-          border: Border(top: BorderSide(color: tokens.subtleBorder)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: DefaultTextStyle(
-          style: labelStyle ?? TextStyle(color: foreground, height: 1),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: ExcludeSemantics(
-                  child: Text(
-                    selectedProjectName ?? 'No project selected',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          // The strip's height is fixed: its words grow with the text scale
+          // until a line, set as high as its letters, fills it.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor:
+                tokens.statusBarHeight / BifrostTypeScale.small.size,
+            child: DefaultTextStyle.merge(
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.muted, height: 1),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: BifrostSpace.s16,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: ExcludeSemantics(
+                        child: Text(
+                          selectedProjectName ?? 'No project selected',
+                        ),
+                      ),
+                    ),
+                    if (selectedProjectStatus != null) ...<Widget>[
+                      const SizedBox(width: BifrostSpace.s8),
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: Text(
+                            selectedProjectStatus,
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: BifrostSpace.s12),
+                    ExcludeSemantics(child: Text(terminalShortcut)),
+                    const SizedBox(width: BifrostSpace.s8),
+                    trailing,
+                  ],
                 ),
               ),
-              if (selectedProjectStatus != null) ...<Widget>[
-                const SizedBox(width: 8),
-                ExcludeSemantics(child: Text(selectedProjectStatus)),
-              ],
-              const SizedBox(width: 12),
-              ExcludeSemantics(child: Text(terminalShortcut)),
-              const SizedBox(width: 8),
-              trailing,
-            ],
+            ),
           ),
         ),
       ),
