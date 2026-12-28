@@ -95,7 +95,7 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
   Widget build(BuildContext context) {
     final state = _controller.state;
     final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
+    final tokens = MaestroThemeTokens.of(context);
     _scheduleInspector(
       _runInspectorSnapshot(state, _controls?.state),
       widget.onInspectorChanged ?? WorkbenchInspectorScope.maybeOf(context),
@@ -105,7 +105,7 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
     }
     return Material(
       key: const Key('active-runs-section'),
-      color: MaestroThemeTokens.of(context).workspaceSurface,
+      color: tokens.workspaceSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -221,14 +221,8 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
                   ],
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color:
-                          tokens?.terminalSurface ??
-                          theme.colorScheme.inverseSurface,
-                      border: Border.all(
-                        color:
-                            tokens?.subtleBorder ??
-                            theme.colorScheme.outlineVariant,
-                      ),
+                      color: tokens.terminalSurface,
+                      border: Border.all(color: tokens.subtleBorder),
                       borderRadius: BorderRadius.circular(BifrostRadius.field),
                     ),
                     child: Padding(
@@ -636,17 +630,13 @@ final class _OutputChunk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
+    final tokens = MaestroThemeTokens.of(context);
     // FR-OB-05: the source of each fragment stays visible and announced, not
     // flattened into one undifferentiated stream.
     final color = switch (chunk.channel) {
-      RunLogChannel.stdout =>
-        tokens?.terminalForeground ?? theme.colorScheme.onInverseSurface,
-      RunLogChannel.stderr =>
-        tokens?.terminalError ?? theme.colorScheme.onInverseSurface,
-      RunLogChannel.system =>
-        tokens?.terminalAccent ?? theme.colorScheme.onInverseSurface,
+      RunLogChannel.stdout => tokens.terminalForeground,
+      RunLogChannel.stderr => tokens.terminalError,
+      RunLogChannel.system => tokens.terminalAccent,
     };
     return Semantics(
       label: '${_channelLabel(chunk.channel)} output',
