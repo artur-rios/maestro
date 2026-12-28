@@ -1,6 +1,7 @@
 // Public constructor parameter names document injected update boundaries.
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:maestro/core/errors/result.dart';
 import 'package:maestro/platform/updates/update_approval.dart';
@@ -12,11 +13,15 @@ final class UpdateState {
     this.installing = false,
     this.candidate,
     this.message,
+    this.tone = BifrostTone.info,
   });
   final bool checking;
   final bool installing;
   final UpdateCandidate? candidate;
   final String? message;
+
+  /// How [message] is meant.
+  final BifrostTone tone;
 }
 
 abstract interface class UpdateAuditRecorder {
@@ -40,6 +45,7 @@ final class UpdateController extends ChangeNotifier {
     if (service == null) {
       state = const UpdateState(
         message: 'Updates are unavailable in this build. Configure a release public key and immutable manifest URLs.',
+        tone: BifrostTone.warning,
       );
       notifyListeners();
       await _audit('update.check', 'unavailable', 'configuration');
@@ -54,9 +60,11 @@ final class UpdateController extends ChangeNotifier {
       ),
       Success<UpdateCandidate?>() => const UpdateState(
         message: 'Maestro is already up to date.',
+        tone: BifrostTone.success,
       ),
       FailureResult<UpdateCandidate?>(:final failure) => UpdateState(
         message: '${failure.message} Try again later.',
+        tone: BifrostTone.error,
       ),
     };
     notifyListeners();
@@ -91,6 +99,7 @@ final class UpdateController extends ChangeNotifier {
       Success<UpdateOutcome>(:final value) => UpdateState(
         message:
             'Update ${value.version} was staged for ${value.packageType} installation.',
+        tone: BifrostTone.success,
       ),
       FailureResult<UpdateOutcome>(:final failure) => UpdateState(
         candidate: candidate,
@@ -99,6 +108,7 @@ final class UpdateController extends ChangeNotifier {
           ?failure.remediation,
           'The current installation and user data were preserved.',
         ].join(' '),
+        tone: BifrostTone.error,
       ),
     };
     notifyListeners();
