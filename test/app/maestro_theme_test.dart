@@ -92,7 +92,7 @@ void main() {
       expect(tokens.navigatorSurface, c.background, reason: name);
       expect(tokens.workspaceSurface, c.background, reason: name);
       expect(tokens.inspectorSurface, c.background, reason: name);
-      expect(tokens.hoverSurface, c.background, reason: name);
+      expect(tokens.hoverSurface, c.surface, reason: name);
       expect(tokens.subtleBorder, c.border, reason: name);
       expect(tokens.focus, c.accent, reason: name);
       expect(tokens.success, c.success, reason: name);

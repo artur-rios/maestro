@@ -280,7 +280,7 @@ void main() {
           );
           expect(
             contrastRatio(overlay, tokens.titleBarSurface),
-            greaterThanOrEqualTo(1.1),
+            greaterThanOrEqualTo(1.18),
             reason: '$icon: the hover on the title bar',
           );
         }
