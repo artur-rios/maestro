@@ -51,3 +51,37 @@ final class MaestroFeedback extends StatelessWidget {
     );
   }
 }
+
+/// A [MaestroFeedback] in a box with an even edge in its [tone], for a message
+/// that stands on its own over what it is about. [boxKey] is the box's.
+final class MaestroMessageBox extends StatelessWidget {
+  const MaestroMessageBox({
+    required this.tone,
+    required this.child,
+    this.boxKey,
+    super.key,
+  });
+
+  final Key? boxKey;
+  final BifrostTone tone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: boxKey,
+      decoration: BoxDecoration(
+        color: tone == BifrostTone.error
+            ? scheme.errorContainer
+            : scheme.secondaryContainer,
+        border: Border.all(color: tone.colorIn(BifrostColors.of(context))),
+        borderRadius: BorderRadius.circular(BifrostRadius.field),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(BifrostSpace.s12),
+        child: MaestroFeedback(tone: tone, child: child),
+      ),
+    );
+  }
+}
