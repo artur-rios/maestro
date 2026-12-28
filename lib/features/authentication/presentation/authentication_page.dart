@@ -711,31 +711,19 @@ final class _AuthenticationErrorMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       container: true,
       liveRegion: true,
       label: 'Authentication error',
-      child: DecoratedBox(
-        key: const Key('authentication-error-feedback'),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          border: Border.all(color: scheme.error),
-          borderRadius: BorderRadius.circular(BifrostRadius.field),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(BifrostSpace.s12),
-          child: MaestroFeedback(
-            tone: BifrostTone.error,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(error.message),
-                if (error.remediation case final remediation?)
-                  Text(remediation),
-              ],
-            ),
-          ),
+      child: MaestroMessageBox(
+        boxKey: const Key('authentication-error-feedback'),
+        tone: BifrostTone.error,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(error.message),
+            if (error.remediation case final remediation?) Text(remediation),
+          ],
         ),
       ),
     );
