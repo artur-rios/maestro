@@ -55,8 +55,9 @@ final class _FrameThemesScope extends InheritedWidget {
 /// The 36 px strip the title bar and the toolbars are.
 ///
 /// Its height is fixed, so its words grow with the text scale only until a
-/// line fills it: past that they would be cut across. A button or a menu a
-/// feature puts in it takes the strip's height and its icons' size too.
+/// line fills it: past that they would be cut across. A button or a menu's
+/// button a feature puts in it takes the strip's height and its icons' size
+/// too; the menu itself keeps Bifrost's own sizes.
 final class MaestroStrip extends StatelessWidget {
   const MaestroStrip({required this.child, super.key});
 
@@ -85,11 +86,13 @@ final class MaestroStrip extends StatelessWidget {
               style: labelled.merge(TextButtonTheme.of(context).style),
             ),
             // A menu's button takes its icon's look from here, not from the
-            // icon buttons' theme.
-            child: IconTheme.merge(
-              data: IconThemeData(
-                size: _stripIconSize,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            // icon buttons' theme. An IconTheme would do as well, and would
+            // follow the menu into its route, where its items' own icons
+            // would take the strip's size.
+            child: PopupMenuTheme(
+              data: PopupMenuTheme.of(context).copyWith(
+                iconSize: _stripIconSize,
+                iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               child: _FrameThemesScope(outside: context, child: child),
             ),
