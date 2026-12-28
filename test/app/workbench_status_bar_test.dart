@@ -116,6 +116,28 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'GivenALongNameBesideAShortState_WhenTheStripIsDrawn_ThenTheNameTakesTheRoomTheStateLeaves',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final name = 'a long project name ' * 8;
+      await tester.pumpWidget(_strip(project: name));
+
+      final strip = tester.getRect(find.byType(WorkbenchStatusBar));
+      final shownName = tester.getRect(find.text(name));
+      final state = tester.getRect(find.text('Available'));
+      expect(shownName.width, greaterThan(strip.width / 2));
+      expect(state.left - shownName.right, BifrostSpace.s8);
+      expect(
+        state.width,
+        greaterThanOrEqualTo(_paragraph(tester, 'Available').textSize.width),
+        reason: 'the state is whole',
+      );
+    },
+  );
 }
 
 RenderParagraph _paragraph(WidgetTester tester, String words) =>

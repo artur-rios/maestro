@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,23 +56,36 @@ final class WorkbenchStatusBar extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: ExcludeSemantics(
-                        child: Text(
-                          selectedProjectName ?? 'No project selected',
+                      child: LayoutBuilder(
+                        builder: (context, room) => Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  selectedProjectName ?? 'No project selected',
+                                ),
+                              ),
+                            ),
+                            if (selectedProjectStatus != null) ...<Widget>[
+                              const SizedBox(width: BifrostSpace.s8),
+                              // The state takes the width of its words, half
+                              // the room at most; the name takes the rest.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.max(
+                                    0,
+                                    (room.maxWidth - BifrostSpace.s8) / 2,
+                                  ),
+                                ),
+                                child: ExcludeSemantics(
+                                  child: Text(selectedProjectStatus),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
-                    if (selectedProjectStatus != null) ...<Widget>[
-                      const SizedBox(width: BifrostSpace.s8),
-                      Expanded(
-                        child: ExcludeSemantics(
-                          child: Text(
-                            selectedProjectStatus,
-                            textAlign: TextAlign.end,
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(width: BifrostSpace.s12),
                     ExcludeSemantics(child: Text(terminalShortcut)),
                     const SizedBox(width: BifrostSpace.s8),
