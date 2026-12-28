@@ -2237,6 +2237,24 @@ void main() {
           // The released app's row of two lines.
           expect(unavailable, 44);
         }
+        // Not 44: the test font's letters are as wide as they are high, and
+        // set the line under a deleted project's name on more lines than the
+        // application's font does. The row is as high as its words, though,
+        // and not as its two buttons.
+        final words = find.descendant(
+          of: row('Old 2'),
+          matching: find.byType(Text),
+        );
+        expect(words, findsNWidgets(2));
+        expect(
+          deleted.single,
+          closeTo(
+            tester.getSize(words.at(0)).height +
+                tester.getSize(words.at(1)).height +
+                2 * BifrostSpace.s4,
+            1,
+          ),
+        );
         for (final (index, finder) in pinned.indexed) {
           expect(tester.getRect(finder), places[index]);
           _expectContainedAndHitTestable(tester, finder);
@@ -2361,16 +2379,7 @@ void main() {
         ]) {
           final menu = find.byTooltip(tooltip);
           expect(tester.getSize(menu).height, BifrostSizes.control);
-          final edge = tester
-              .widgetList<DecoratedBox>(
-                find.descendant(of: menu, matching: find.byType(DecoratedBox)),
-              )
-              .map((box) => box.decoration)
-              .whereType<ShapeDecoration>()
-              .map((decoration) => decoration.shape)
-              .whereType<StadiumBorder>()
-              .single
-              .side;
+          final edge = _edgeOf(tester, menu);
           expect(
             contrastRatio(edge.color, surface),
             greaterThanOrEqualTo(iconContrast),
@@ -2385,6 +2394,187 @@ void main() {
       },
     );
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenAProjectsMenuHasTheKeyboardFocus_ThenItsIconAndWordsShowOnTheFocus',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        final strategy = FocusManager.instance.highlightStrategy;
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy = strategy);
+        final repository = _Repository()..records.add(_record());
+        await tester.pumpWidget(
+          _app(
+            repository: repository,
+            themeMode: brightness == Brightness.dark
+                ? ThemeMode.dark
+                : ThemeMode.light,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+
+        for (final (label, icon) in _projectMenus) {
+          final menu = find.byTooltip(label);
+          final words = find.descendant(of: menu, matching: find.text(label));
+          Focus.of(tester.element(words)).requestFocus();
+          await tester.pumpAndSettle();
+          expect(_primaryFocusIsWithin(tester, menu), isTrue);
+          final theme = Theme.of(tester.element(menu));
+          expect(
+            Material.of(tester.element(words)),
+            paints..rrect(color: theme.focusColor),
+            reason: 'the focus is drawn under $label',
+          );
+          final focused = Color.alphaBlend(
+            theme.focusColor,
+            BifrostColors.of(tester.element(menu)).background,
+          );
+          final glyph = find.descendant(of: menu, matching: find.byIcon(icon));
+          expect(
+            contrastRatio(_styleOf(tester, glyph).color!, focused),
+            greaterThanOrEqualTo(iconContrast),
+            reason: "$label's icon",
+          );
+          expect(
+            contrastRatio(_styleOf(tester, words).color!, focused),
+            greaterThanOrEqualTo(textContrast),
+            reason: label,
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAProjectBeingLoaded_WhenItsMenusAreDisabled_ThenTheyAreDimmedAsAnOutlinedButtonIs',
+    (tester) async {
+      _useWindow(tester, const Size(900, 640));
+      final repository = _Repository()
+        ..records.addAll(<ProjectRecord>[
+          _record(),
+          _record(id: 'two', name: 'Other', folderPath: '/projects/other'),
+        ]);
+      await tester.pumpWidget(_app(repository: repository));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo').first);
+      await tester.pumpAndSettle();
+      void expectLook(Set<WidgetState> states) {
+        for (final (label, icon) in _projectMenus) {
+          final menu = find.byTooltip(label);
+          final style = OutlinedButtonTheme.of(tester.element(menu)).style!;
+          final foreground = style.foregroundColor!.resolve(states);
+          expect(
+            _styleOf(
+              tester,
+              find.descendant(of: menu, matching: find.byIcon(icon)),
+            ).color,
+            foreground,
+            reason: "$label's icon, $states",
+          );
+          expect(
+            _styleOf(
+              tester,
+              find.descendant(of: menu, matching: find.text(label)),
+            ).color,
+            foreground,
+            reason: '$label, $states',
+          );
+          expect(
+            _edgeOf(tester, menu),
+            style.side!.resolve(states),
+            reason: "$label's edge, $states",
+          );
+        }
+      }
+
+      expectLook(const <WidgetState>{});
+      final pending = Completer<ProjectRecord?>();
+      repository.nextFind = pending;
+      await tester.tap(find.text('Other').first);
+      await tester.pump();
+      expect(find.text('Updating...'), findsOneWidget);
+      expectLook(const <WidgetState>{WidgetState.disabled});
+
+      pending.complete(repository.records.last);
+      await tester.pumpAndSettle();
+      expectLook(const <WidgetState>{});
+    },
+  );
+
+  testWidgets(
+    'GivenAnUnavailableProject_WhenAMessageIsShownUnderRefresh_ThenTheIconsLineUpAndTheGapIsSingle',
+    (tester) async {
+      _useWindow(tester, const Size(1500, 900));
+      final repository = _Repository()
+        ..records.addAll(<ProjectRecord>[
+          _record(),
+          _deletedRecord(id: 'two', name: 'Old'),
+        ]);
+      await tester.pumpWidget(
+        _app(
+          repository: repository,
+          validator: _Validator()..availability = ProjectAvailability.missing,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo').first);
+      await tester.pumpAndSettle();
+      final folder = tester
+          .widget<WorkbenchInspector>(find.byType(WorkbenchInspector))
+          .snapshot
+          .sections
+          .single
+          .fields
+          .singleWhere((field) => field.label == 'Folder');
+      expect(
+        folder.status,
+        WorkbenchInspectorStatus.warning,
+        reason: 'as the row and the page say it',
+      );
+
+      final refresh = find.widgetWithText(OutlinedButton, 'Refresh');
+      final icons = <double>{
+        for (final (label, icon) in _projectMenus)
+          tester
+              .getRect(
+                find.descendant(
+                  of: find.byTooltip(label),
+                  matching: find.byIcon(icon),
+                ),
+              )
+              .left,
+        tester
+            .getRect(
+              find.descendant(
+                of: refresh,
+                matching: find.byIcon(Icons.refresh),
+              ),
+            )
+            .left,
+      };
+      expect(icons, hasLength(1));
+
+      await tester.tap(find.bySemanticsLabel('Restore Old'));
+      await tester.pumpAndSettle();
+      final button = find
+          .descendant(of: refresh, matching: find.byType(Material))
+          .first;
+      final slack =
+          (tester.getSize(refresh).height - tester.getSize(button).height) / 2;
+      expect(
+        tester
+                .getRect(find.byKey(const Key('project-lifecycle-feedback')))
+                .top -
+            tester.getRect(button).bottom -
+            slack,
+        BifrostSpace.s16,
+      );
+    },
+  );
 
   for (final scale in <double>[1, 1.5, 2]) {
     testWidgets(
@@ -2487,22 +2677,43 @@ void main() {
   );
 
   testWidgets(
-    'GivenARefusedRegistration_WhenItsMessageIsShown_ThenItHasTheErrorsIcon',
+    'GivenARefusedRegistration_WhenItsMessageIsShown_ThenItHasTheErrorsIconInALifecycleErrorsBox',
     (tester) async {
       await tester.pumpWidget(_app(picker: const _Picker(r'C:\valid')));
       await tester.pumpAndSettle();
       await _register(tester, '  ');
 
-      final message = find.byKey(const Key('project-error-feedback'));
-      expect(message, findsOneWidget);
+      final box = find.byKey(const Key('project-error-feedback'));
+      expect(box, findsOneWidget);
+      expect(tester.widget(box), isA<DecoratedBox>());
+      final colors = BifrostColors.of(tester.element(box));
+      final decoration =
+          tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+      expect(
+        decoration.color,
+        Theme.of(tester.element(box)).colorScheme.errorContainer,
+      );
+      expect(decoration.border, Border.all(color: colors.error));
+      final message = find.descendant(
+        of: box,
+        matching: find.byType(MaestroFeedback),
+      );
       expect(tester.widget<MaestroFeedback>(message).tone, BifrostTone.error);
-      expect(tester.getSemantics(message), isSemantics(isLiveRegion: true));
+      expect(
+        tester.getSemantics(box),
+        isSemantics(
+          isLiveRegion: true,
+          label:
+              'Project error\nEnter a valid project name.\n'
+              'Use a non-empty name without control characters.',
+        ),
+      );
     },
   );
 
   for (final scale in <double>[1, 1.5, 2]) {
     testWidgets(
-      'GivenNoProjectSelectedAndTextAt${scale}TimesItsSize_WhenTheTerminalIsOpen_ThenTheEmptyStateIsBifrostsAndItsActionIsReached',
+      'GivenNoProjectSelectedAndTextAt${scale}TimesItsSize_WhenTheTerminalIsOpen_ThenItsSentenceIsPlainTextAndItsActionIsReached',
       (tester) async {
         _useWindow(tester, const Size(900, 640));
         _useTextScale(tester, scale);
@@ -2518,10 +2729,14 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final empty = find.byKey(const Key('workbench-empty-state'));
-        expect(
-          find.descendant(of: empty, matching: find.byType(BifrostEmptyState)),
-          findsOneWidget,
+        final sentence = find.descendant(
+          of: empty,
+          matching: find.text('Select a project from the sidebar to begin.'),
         );
+        expect(tester.getSemantics(sentence).flagsCollection.isHeader, isFalse);
+        final body = Theme.of(tester.element(empty)).textTheme.bodyLarge!;
+        expect(_styleOf(tester, sentence).fontSize, body.fontSize);
+        expect(_styleOf(tester, sentence).fontWeight, body.fontWeight);
         expect(
           find.descendant(of: empty, matching: find.byType(Card)),
           findsNothing,
@@ -2643,6 +2858,24 @@ void main() {
     }
   });
 }
+
+/// The two buttons that open a selected project's menus, and their icons.
+const _projectMenus = <(String, IconData)>[
+  ('Project tools', Icons.build_outlined),
+  ('Project lifecycle actions', Icons.more_horiz),
+];
+
+/// The edge of the face of the button at [menu].
+BorderSide _edgeOf(WidgetTester tester, Finder menu) => tester
+    .widgetList<DecoratedBox>(
+      find.descendant(of: menu, matching: find.byType(DecoratedBox)),
+    )
+    .map((box) => box.decoration)
+    .whereType<ShapeDecoration>()
+    .map((decoration) => decoration.shape)
+    .whereType<StadiumBorder>()
+    .single
+    .side;
 
 typedef _AppBuilder = Widget Function({
   _Repository? repository,

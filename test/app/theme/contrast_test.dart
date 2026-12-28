@@ -148,8 +148,7 @@ final List<_Pair> _pairs = [
     name: 'error on workspaceSurface',
     where:
         "an error line: a run's, the workflow editor's; the icon of the "
-        "authentication form's, of the startup failure's and of a refused "
-        "project's",
+        "authentication form's and of the startup failure's",
     foreground: (theme) => theme.colorScheme.error,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: textContrast,
@@ -180,6 +179,23 @@ final List<_Pair> _pairs = [
     where: "the edge of the buttons that open a project's menus",
     foreground: (theme) => theme.colorScheme.outline,
     background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'onSurface on the focus over workspaceSurface',
+    where:
+        "the icon and the words of the buttons that open a project's menus, "
+        'under the keyboard focus',
+    foreground: (theme) => theme.colorScheme.onSurface,
+    background: (theme) =>
+        Color.alphaBlend(theme.focusColor, _tokens(theme).workspaceSurface),
+    minimum: textContrast,
+  ),
+  (
+    name: 'muted on container',
+    where: "the icon in the disc over the empty workspace's sentence",
+    foreground: (theme) => _bifrost(theme).muted,
+    background: (theme) => _bifrost(theme).container,
     minimum: iconContrast,
   ),
   (
@@ -361,8 +377,8 @@ final List<_Pair> _pairs = [
   (
     name: 'onSurface on errorContainer',
     where:
-        "the words of an error message: authentication, a project's "
-        "lifecycle, the workflow editor's",
+        'the words of an error message: authentication, a project, a '
+        "project's lifecycle, the workflow editor's",
     foreground: (theme) => theme.colorScheme.onSurface,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: textContrast,
@@ -380,7 +396,7 @@ final List<_Pair> _pairs = [
     name: 'destructive on errorContainer',
     where:
         "an error message's coloured edge; the icon and border of the "
-        "authentication's error and of a project's lifecycle's",
+        "authentication's error, a project's and its lifecycle's",
     foreground: (theme) => _tokens(theme).destructive,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: iconContrast,

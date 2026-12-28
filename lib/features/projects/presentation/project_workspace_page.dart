@@ -348,7 +348,7 @@ final class _ProjectWorkspacePageState
               value: _availabilityLabel(selected.availability),
               status: available
                   ? WorkbenchInspectorStatus.success
-                  : WorkbenchInspectorStatus.error,
+                  : WorkbenchInspectorStatus.warning,
             ),
             WorkbenchInspectorField(
               label: 'Path',
@@ -1128,9 +1128,9 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
             child: Center(
               // The terminal can leave less room than large text needs.
               child: SingleChildScrollView(
-                child: BifrostEmptyState(
+                child: _EmptyWorkspaceNote(
                   icon: Icons.folder_outlined,
-                  title: 'Select a project from the sidebar to begin.',
+                  message: 'Select a project from the sidebar to begin.',
                   action: FilledButton.icon(
                     onPressed: state.status == ProjectWorkspaceStatus.loading
                         ? null
@@ -1166,6 +1166,59 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A state that is one sentence: an icon, the sentence as plain text, and
+/// what the owner can do about it.
+///
+/// Drawn as Bifrost's empty state, which needs a title: a sentence there is a
+/// bold heading, and is announced as one.
+final class _EmptyWorkspaceNote extends StatelessWidget {
+  const _EmptyWorkspaceNote({
+    required this.icon,
+    required this.message,
+    required this.action,
+  });
+
+  final IconData icon;
+  final String message;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = BifrostColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(BifrostSpace.s24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: BifrostSizes.formMax),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.container,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: BifrostSizes.control,
+                  child: Icon(icon, color: colors.muted),
+                ),
+              ),
+            ),
+            const SizedBox(height: BifrostSpace.s12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: BifrostSpace.s16),
+            action,
+          ],
+        ),
       ),
     );
   }
@@ -1260,9 +1313,10 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                     ),
                   ],
               borderRadius: _MenuButtonFace.corners,
-              child: const _MenuButtonFace(
+              child: _MenuButtonFace(
                 icon: Icons.more_horiz,
                 label: 'Project lifecycle actions',
+                enabled: state.status != ProjectWorkspaceStatus.loading,
               ),
             ),
           ),
@@ -1305,12 +1359,12 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                 ProjectFailureCategory.notGitRoot,
                 ProjectFailureCategory.folderTransient,
               }.contains(failure.category)) ...<Widget>[
+            _compactRunPanel(_ProjectFailureMessage(failure: failure)),
             const SizedBox(height: BifrostSpace.s16),
-            _ProjectFailureMessage(failure: failure),
           ],
           if (state.lifecycleFeedback case final feedback?) ...<Widget>[
-            const SizedBox(height: BifrostSpace.s16),
             _compactRunPanel(_ProjectLifecycleMessage(feedback: feedback)),
+            const SizedBox(height: BifrostSpace.s16),
           ],
           Semantics(
             label: selected.folderActionsEnabled
@@ -1353,6 +1407,7 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
       child: _MenuButtonFace(
         icon: Icons.build_outlined,
         label: 'Project tools',
+        enabled: state.status != ProjectWorkspaceStatus.loading,
         fullWidth: fullWidth,
       ),
     );
@@ -1408,8 +1463,9 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
   }
 }
 
-/// The face of a button that opens one of the project's menus: Bifrost's
-/// outlined button, which the menu's own ink and focus are drawn on.
+/// The face of a button that opens one of the project's menus: the theme's
+/// outlined button, enabled or not, which the menu's own ink and focus are
+/// drawn under.
 ///
 /// Not a chip: its edge is Bifrost's hairline, which hardly shows on the
 /// pane, and this is a control. It has no fill, so the ink under it shows.
@@ -1417,6 +1473,7 @@ final class _MenuButtonFace extends StatelessWidget {
   const _MenuButtonFace({
     required this.icon,
     required this.label,
+    required this.enabled,
     this.fullWidth = false,
   });
 
@@ -1428,15 +1485,18 @@ final class _MenuButtonFace extends StatelessWidget {
 
   final IconData icon;
   final String label;
+  final bool enabled;
   final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final style = OutlinedButtonTheme.of(context).style;
+    final states = <WidgetState>{if (!enabled) WidgetState.disabled};
+    final foreground = style?.foregroundColor?.resolve(states);
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: StadiumBorder(
-          side: BorderSide(color: theme.colorScheme.outline),
+          side: style?.side?.resolve(states) ?? BorderSide.none,
         ),
       ),
       child: ConstrainedBox(
@@ -1445,24 +1505,19 @@ final class _MenuButtonFace extends StatelessWidget {
           minWidth: fullWidth ? double.infinity : 0,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BifrostSpace.s16,
-            vertical: BifrostSpace.s8,
-          ),
+          padding: style?.padding?.resolve(states) ?? EdgeInsets.zero,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(
-                icon,
-                size: _iconSize,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              Icon(icon, size: _iconSize, color: foreground),
               const SizedBox(width: BifrostSpace.s8),
               Flexible(
                 child: Text(
                   label,
-                  style: theme.textTheme.labelLarge,
+                  style: style?.textStyle
+                      ?.resolve(states)
+                      ?.copyWith(color: foreground),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1475,6 +1530,39 @@ final class _MenuButtonFace extends StatelessWidget {
   }
 }
 
+/// A project's message: its [tone]'s icon before its words, in a box with an
+/// even edge. [boxKey] is the box's.
+final class _ProjectMessageBox extends StatelessWidget {
+  const _ProjectMessageBox({
+    required this.boxKey,
+    required this.tone,
+    required this.child,
+  });
+
+  final Key boxKey;
+  final BifrostTone tone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: boxKey,
+      decoration: BoxDecoration(
+        color: tone == BifrostTone.error
+            ? scheme.errorContainer
+            : scheme.secondaryContainer,
+        border: Border.all(color: tone.colorIn(BifrostColors.of(context))),
+        borderRadius: BorderRadius.circular(BifrostRadius.field),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(BifrostSpace.s12),
+        child: MaestroFeedback(tone: tone, child: child),
+      ),
+    );
+  }
+}
+
 final class _ProjectLifecycleMessage extends StatelessWidget {
   const _ProjectLifecycleMessage({required this.feedback});
 
@@ -1482,38 +1570,24 @@ final class _ProjectLifecycleMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final tone = feedback.isSuccess ? BifrostTone.success : BifrostTone.error;
     return Semantics(
       container: true,
       liveRegion: true,
       label: _announcement,
       child: ExcludeSemantics(
-        child: DecoratedBox(
-          key: const Key('project-lifecycle-feedback'),
-          decoration: BoxDecoration(
-            color: feedback.isSuccess
-                ? scheme.secondaryContainer
-                : scheme.errorContainer,
-            border: Border.all(color: tone.colorIn(BifrostColors.of(context))),
-            borderRadius: BorderRadius.circular(BifrostRadius.field),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(BifrostSpace.s12),
-            child: MaestroFeedback(
-              tone: tone,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(feedback.message),
-                  if (feedback.remediation case final remediation?)
-                    Text(remediation),
-                  for (final label in feedback.activeRunLabels) Text(label),
-                  if (feedback.hasAdditionalActiveRuns)
-                    const Text('Additional active runs are not shown.'),
-                ],
-              ),
-            ),
+        child: _ProjectMessageBox(
+          boxKey: const Key('project-lifecycle-feedback'),
+          tone: feedback.isSuccess ? BifrostTone.success : BifrostTone.error,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(feedback.message),
+              if (feedback.remediation case final remediation?)
+                Text(remediation),
+              for (final label in feedback.activeRunLabels) Text(label),
+              if (feedback.hasAdditionalActiveRuns)
+                const Text('Additional active runs are not shown.'),
+            ],
           ),
         ),
       ),
@@ -1542,8 +1616,8 @@ final class _ProjectFailureMessage extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       label: 'Project error',
-      child: MaestroFeedback(
-        key: const Key('project-error-feedback'),
+      child: _ProjectMessageBox(
+        boxKey: const Key('project-error-feedback'),
         tone: BifrostTone.error,
         child: Text('${failure.message}\n${failure.remediation}'),
       ),
