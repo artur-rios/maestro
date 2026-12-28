@@ -3,15 +3,15 @@
 //
 //   flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=before
 //   flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after \
-//     --plain-name workbench-project
+//     --plain-name workbench-project_
 //
-// On the DevOps Server, through the container wrapper
-// (`/home/dev/repositories/.superpowers/pilot/maestro/in-container.sh`),
-// since `flutter test` builds native code against GTK, sqlite3 and libsecret
-// there. The files are written to
+// It needs what `flutter test` needs: the prerequisites in
+// `docs/development/building-and-testing.md`, since the tests build native
+// code (on Linux against GTK, sqlite3 and libsecret). The files are written to
 // `build/screenshots/<SHOTS>/<state>_<light|dark>_<width>.png` (see
 // `capture`). Each state is one test per theme and size, named after its
-// file, so `--plain-name <state>` draws one state six times.
+// file, so `--plain-name <state>_` draws one state six times; without the `_`
+// it also draws every state whose name contains that text.
 //
 // What the framework reports while a screen is drawn never fails the run: a
 // layout overflow is drawn in its capture and listed in `overflows.txt`, and
@@ -34,9 +34,9 @@
 //
 // What the pictures cannot show:
 // - The fonts are the application's own (Bifrost's Geist and JetBrains Mono,
-//   Meslo for the terminal), except `monospace`, which the recovery codes
-//   still name and a desktop resolves through fontconfig: Meslo stands in
-//   for it (see `loadScreenshotFonts`).
+//   Meslo for the terminal). `monospace` is registered too, with Meslo
+//   standing in for it, but nothing drawn asks for it first (see
+//   `loadScreenshotFonts`).
 // - A real shell: the terminal's sessions are fakes that write ANSI text.
 // - Hover and pressed states, and the narrow layout (under 720 pixels, which
 //   no window of the application reaches).

@@ -44,13 +44,11 @@ final List<String> fontsUsed = <String>[];
 ///   application bundles through `uses-material-design: true`);
 /// - Meslo (`MesloLGM Nerd Font`), the terminal's font, from the
 ///   application's own `FontManifest.json`;
-/// - `monospace`, the family the recovery codes still name, which a Linux
-///   desktop resolves through fontconfig (to DejaVu Sans Mono, usually).
-///   Meslo stands in for it: it is drawn from the same Bitstream Vera
-///   outlines. Keep it only while something in `lib/` still asks for the
-///   family `monospace` first (the recovery codes do until Task 5 of the
-///   Bifrost redesign; the terminal names it only as Meslo's fallback, which
-///   is never reached); then take it out, with its note in
+/// - `monospace`, which a Linux desktop resolves through fontconfig (to
+///   DejaVu Sans Mono, usually). Meslo stands in for it: it is drawn from the
+///   same Bitstream Vera outlines. Nothing in `lib/` asks for this family
+///   first any more: the terminal names it only as Meslo's fallback, which is
+///   never reached. It can be taken out, with its note in
 ///   `capture_test.dart`.
 ///
 /// Fails unless every font is found. Call it once, before the first frame;
