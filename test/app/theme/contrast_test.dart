@@ -174,6 +174,42 @@ final List<_Pair> _pairs = [
     background: (theme) => theme.listTileTheme.selectedTileColor!,
     minimum: iconContrast,
   ),
+  for (final (surface, where, colour)
+      in <(String, String, Color Function(ThemeData theme))>[
+        (
+          'workspaceSurface',
+          'on the page',
+          (theme) => _tokens(theme).workspaceSurface,
+        ),
+        (
+          'the selected run',
+          'while the run is selected',
+          (theme) => theme.listTileTheme.selectedTileColor!,
+        ),
+      ]) ...[
+    for (final (tone, statuses) in const <(BifrostTone, String)>[
+      (BifrostTone.neutral, 'queued, starting or running'),
+      (BifrostTone.warning, 'pausing, paused or delivering'),
+      (BifrostTone.success, 'succeeded'),
+      (BifrostTone.error, 'failed, interrupted or cancelled'),
+    ])
+      (
+        name: "a run's ${tone.name} icon on $surface",
+        where: 'the icon of a run that is $statuses, $where',
+        foreground: (theme) => tone.colorIn(_bifrost(theme)),
+        background: colour,
+        minimum: iconContrast,
+      ),
+  ],
+  (
+    name: 'text on the selection',
+    where:
+        "the current step's name and model, a selected run's name, status "
+        'and branch',
+    foreground: (theme) => _bifrost(theme).text,
+    background: (theme) => theme.listTileTheme.selectedTileColor!,
+    minimum: textContrast,
+  ),
   (
     name: 'info on workspaceSurface',
     where: "the icon and the edge of an interrupted run's offer",
@@ -184,8 +220,8 @@ final List<_Pair> _pairs = [
   (
     name: 'outline on workspaceSurface',
     where:
-        "the edge of the buttons that open a project's menus and of "
-        "an interrupted run's offer",
+        "the edge of the buttons that open a project's menus, of a run's "
+        "controls and of an interrupted run's offer",
     foreground: (theme) => theme.colorScheme.outline,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,

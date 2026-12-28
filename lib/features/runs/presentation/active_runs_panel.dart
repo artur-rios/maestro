@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
@@ -12,6 +13,7 @@ import 'package:maestro/features/runs/domain/run_models.dart';
 import 'package:maestro/features/runs/domain/run_observation.dart';
 import 'package:maestro/features/runs/presentation/run_control_controller.dart';
 import 'package:maestro/features/runs/presentation/run_observation_controller.dart';
+import 'package:maestro/features/runs/presentation/run_status_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows every run of the selected project, its ordered steps, and its output.
@@ -103,39 +105,35 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
     }
     return Material(
       key: const Key('active-runs-section'),
-      color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+      color: MaestroThemeTokens.of(context).workspaceSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: tokens?.toolbarHeight ?? 36,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 4),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      'Active runs',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('refresh-runs'),
-                    onPressed: state.loading ? null : _controller.load,
-                    tooltip: 'Refresh runs',
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
+          MaestroSectionBar(
+            title: const Text('Active runs'),
+            actions: <Widget>[
+              MaestroStripButton(
+                key: const Key('refresh-runs'),
+                onPressed: state.loading ? null : _controller.load,
+                tooltip: 'Refresh runs',
+                icon: Icons.refresh,
               ),
-            ),
+            ],
           ),
-          Divider(height: 1, color: tokens?.subtleBorder),
+          const Divider(height: 1),
+          // The panel is read with its output beside its run in the smallest
+          // window (900 x 640): its rows and gaps are the closest ones.
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              BifrostSpace.s16,
+              BifrostSpace.s16,
+              BifrostSpace.s16,
+              BifrostSpace.s8,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                if (state.loading) ...<Widget>[
+                if (state.loading)
                   Semantics(
                     liveRegion: true,
                     label: 'Loading runs',
@@ -143,50 +141,59 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
                       key: Key('runs-loading'),
                     ),
                   ),
-                ],
-                if (state.isEmpty) ...<Widget>[
+                if (state.isEmpty)
                   const Text(
                     key: Key('runs-empty'),
                     'No runs yet. Start a workflow run to observe it here.',
                   ),
-                ],
-                for (final run in state.runs) ...<Widget>[
+                for (final run in state.runs)
                   _RunRow(
                     run: run,
                     selected: run.runId == state.selectedRunId,
                     onSelected: () => _controller.select(run.runId),
                   ),
-                ],
-                if (state.selectedRun case final selected?) ...<Widget>[
+                if (state.selectedRun != null)
                   if (_controls case final controls?) ...<Widget>[
-                    const Divider(height: 16),
+                    const SizedBox(height: BifrostSpace.s12),
                     _ControlBar(controller: controls),
                   ],
-                  if (widget.createDeliveryController
-                      case final create?) ...<Widget>[
-                    const Divider(height: 16),
-                    DeliveryPanel(
-                      key: Key('delivery-${selected.runId}'),
-                      runId: selected.runId,
-                      createController: create,
-                    ),
-                  ],
-                  const Divider(height: 16),
+              ],
+            ),
+          ),
+          if (state.selectedRun case final selected?) ...<Widget>[
+            const Divider(height: 1),
+            // As wide as the panel, so that its bar's title stands over the
+            // other headings.
+            if (widget.createDeliveryController case final create?) ...<Widget>[
+              DeliveryPanel(
+                key: Key('delivery-${selected.runId}'),
+                runId: selected.runId,
+                createController: create,
+              ),
+              const Divider(height: 1),
+            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                BifrostSpace.s16,
+                BifrostSpace.s8,
+                BifrostSpace.s16,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Text('Steps', style: theme.textTheme.titleMedium),
                   for (final step in selected.steps)
                     _StepRow(
                       step: step,
                       current: step.position == selected.currentStepPosition,
                     ),
-                  const SizedBox(height: 8),
-                  Row(
+                  const SizedBox(height: BifrostSpace.s8),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          'Output',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
+                      Text('Output', style: theme.textTheme.titleMedium),
                       if (state.hasEarlier)
                         TextButton(
                           key: const Key('load-earlier-output'),
@@ -201,16 +208,17 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
                         ),
                     ],
                   ),
-                  if (state.durability == OutputDurability.degraded)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        key: const Key('output-degraded'),
-                        'Durable log storage is degraded. Output is buffered and '
-                        'will be written when storage recovers.',
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
+                  const SizedBox(height: BifrostSpace.s4),
+                  if (state.durability ==
+                      OutputDurability.degraded) ...<Widget>[
+                    const _Message(
+                      messageKey: Key('output-degraded'),
+                      tone: BifrostTone.warning,
+                      'Durable log storage is degraded. Output is buffered and '
+                      'will be written when storage recovers.',
                     ),
+                    const SizedBox(height: BifrostSpace.s8),
+                  ],
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color:
@@ -241,19 +249,23 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
                     ),
                   ),
                 ],
-                if (state.failure case final failure?) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      key: const Key('runs-failure'),
-                      '${failure.message}\n${failure.remediation}',
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
+          ],
+          if (state.failure case final failure?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                BifrostSpace.s16,
+                BifrostSpace.s8,
+                BifrostSpace.s16,
+                0,
+              ),
+              child: _Message(
+                messageKey: const Key('runs-failure'),
+                tone: BifrostTone.error,
+                '${failure.message}\n${failure.remediation}',
+              ),
+            ),
         ],
       ),
     );
@@ -357,18 +369,32 @@ String _availableControlsLabel(String runId, RunControlState? controls) {
 }
 
 WorkbenchInspectorStatus _runInspectorStatus(RunStatus status) =>
-    switch (status) {
-      RunStatus.succeeded => WorkbenchInspectorStatus.success,
-      RunStatus.failed ||
-      RunStatus.interrupted ||
-      RunStatus.canceled => WorkbenchInspectorStatus.error,
-      RunStatus.pauseRequested ||
-      RunStatus.paused ||
-      RunStatus.deliveryPending => WorkbenchInspectorStatus.warning,
-      RunStatus.queued ||
-      RunStatus.starting ||
-      RunStatus.running => WorkbenchInspectorStatus.neutral,
+    switch (runStatusTone(status)) {
+      BifrostTone.success => WorkbenchInspectorStatus.success,
+      BifrostTone.error => WorkbenchInspectorStatus.error,
+      BifrostTone.warning => WorkbenchInspectorStatus.warning,
+      BifrostTone.neutral ||
+      BifrostTone.info => WorkbenchInspectorStatus.neutral,
     };
+
+/// What the panel has to say about how something went, announced as it
+/// appears.
+final class _Message extends StatelessWidget {
+  const _Message(this.words, {required this.messageKey, required this.tone});
+
+  final String words;
+  final Key messageKey;
+  final BifrostTone tone;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: MaestroFeedback(
+      tone: tone,
+      child: Text(key: messageKey, words),
+    ),
+  );
+}
 
 /// Pause, resume, cancel, and retry for the selected run (UC-08).
 final class _ControlBar extends StatelessWidget {
@@ -383,11 +409,12 @@ final class _ControlBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text('Controls', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
+          spacing: BifrostSpace.s8,
+          runSpacing: BifrostSpace.s8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
+            Text('Controls', style: theme.textTheme.titleMedium),
             _ControlButton(
               action: RunControlAction.pause,
               label: 'Pause',
@@ -415,7 +442,7 @@ final class _ControlBar extends StatelessWidget {
           ],
         ),
         if (state.choosingScope) ...<Widget>[
-          const SizedBox(height: 12),
+          const SizedBox(height: BifrostSpace.s12),
           // FR-RC-05..07: the scope is the user's decision, never guessed, so
           // all three are shown and an unavailable one explains itself (AF-04).
           Text('Choose a retry scope', style: theme.textTheme.bodyMedium),
@@ -434,24 +461,23 @@ final class _ControlBar extends StatelessWidget {
             ),
           ),
         ],
-        if (state.cancellationIncomplete)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              key: const Key('cancellation-incomplete'),
-              'Cancellation incomplete: processes started by this run are '
-              'still running.',
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+        if (state.cancellationIncomplete) ...const <Widget>[
+          SizedBox(height: BifrostSpace.s8),
+          _Message(
+            messageKey: Key('cancellation-incomplete'),
+            tone: BifrostTone.error,
+            'Cancellation incomplete: processes started by this run are '
+            'still running.',
           ),
-        if (state.failure case final failure?)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              key: const Key('run-control-failure'),
-              '${failure.message}\n${failure.remediation}',
-            ),
+        ],
+        if (state.failure case final failure?) ...<Widget>[
+          const SizedBox(height: BifrostSpace.s8),
+          _Message(
+            messageKey: const Key('run-control-failure'),
+            tone: BifrostTone.error,
+            '${failure.message}\n${failure.remediation}',
           ),
+        ],
       ],
     );
   }
@@ -537,9 +563,18 @@ final class _RunRow extends StatelessWidget {
     key: Key('run-row-${run.runId}'),
     selected: selected,
     dense: true,
+    minTileHeight: BifrostSizes.control,
+    minVerticalPadding: BifrostSpace.s4,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BifrostRadius.field),
+    ),
     onTap: onSelected,
+    leading: RunStatusIcon(run.status),
     title: Text('${run.label} · ${_runStatusLabel(run.status)}'),
-    subtitle: Text(run.branchName ?? 'Branch pending'),
+    subtitle: switch (run.branchName) {
+      final branch? => Text(branch, style: maestroMono(context)),
+      null => const Text('Branch pending'),
+    },
   );
 }
 
@@ -563,24 +598,27 @@ final class _StepRow extends StatelessWidget {
       child: ExcludeSemantics(
         child: Container(
           key: Key('run-step-${step.snapshotStepId}'),
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+          padding: const EdgeInsets.symmetric(
+            vertical: BifrostSpace.s4,
+            horizontal: BifrostSpace.s8,
+          ),
           decoration: current
               ? BoxDecoration(
-                  color: theme.colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(6),
+                  color: theme.listTileTheme.selectedTileColor,
+                  borderRadius: BorderRadius.circular(BifrostRadius.field),
                 )
               : null,
-          child: Row(
+          // The CLI and its model stand at the end of the line, or under the
+          // step where the two do not fit on one.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: BifrostSpace.s12,
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  label,
-                  style: current
-                      ? theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        )
-                      : theme.textTheme.bodyMedium,
-                ),
+              Text(
+                label,
+                style: current
+                    ? theme.textTheme.titleSmall
+                    : theme.textTheme.bodyMedium,
               ),
               if (step.cli case final cli?) Text('$cli · ${step.model}'),
             ],

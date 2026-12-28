@@ -123,16 +123,6 @@ void main() {
   /// count that goes up fails, one that goes down fails until it is lowered
   /// here, and a file that no longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    // Task 7: the rest of the active runs.
-    'lib/features/runs/presentation/active_runs_panel.dart': (
-      task: 7,
-      what: "the error lines' TextStyle, the current step's radius and weight",
-      counts: {
-        'a text style built by hand': 2,
-        'a font weight typed by hand': 1,
-        'a radius typed by hand': 1,
-      },
-    ),
     // Task 8: workflows, foundation, history, updates.
     'lib/features/workflows/presentation/workflow_editor_page.dart': (
       task: 8,

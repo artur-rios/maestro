@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:bifrost_ui/bifrost_ui.dart';
@@ -14,7 +16,9 @@ import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
 import 'package:maestro/core/errors/result.dart';
 import 'package:maestro/core/storage/database/maestro_database.dart'
-    hide WorkflowStep;
+    hide DeliveryRecord, WorkflowStep;
+import 'package:maestro/features/delivery/domain/delivery_record.dart';
+import 'package:maestro/features/delivery/presentation/delivery_controller.dart';
 import 'package:maestro/features/history/data/drift_history_repository.dart';
 import 'package:maestro/features/history/presentation/history_controller.dart';
 import 'package:maestro/features/history/presentation/history_panel.dart';
@@ -24,6 +28,15 @@ import 'package:maestro/features/projects/domain/project_models.dart';
 import 'package:maestro/features/projects/presentation/project_controller.dart';
 import 'package:maestro/features/projects/presentation/project_tools_layout.dart';
 import 'package:maestro/features/projects/presentation/project_workspace_page.dart';
+import 'package:maestro/features/runs/application/control_run.dart';
+import 'package:maestro/features/runs/application/observe_runs.dart';
+import 'package:maestro/features/runs/application/run_orchestrator.dart';
+import 'package:maestro/features/runs/domain/run_control.dart';
+import 'package:maestro/features/runs/domain/run_models.dart';
+import 'package:maestro/features/runs/domain/run_observation.dart';
+import 'package:maestro/features/runs/presentation/active_runs_panel.dart';
+import 'package:maestro/features/runs/presentation/run_control_controller.dart';
+import 'package:maestro/features/runs/presentation/run_observation_controller.dart';
 import 'package:maestro/features/terminal/application/open_project_terminal.dart';
 import 'package:maestro/features/terminal/application/terminal_port.dart';
 import 'package:maestro/features/terminal/domain/terminal_launch_target.dart';
@@ -1883,6 +1896,115 @@ void main() {
     );
   }
 
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTheMinimumWindowAndTextAt${scale}TimesItsSize_WhenARealRunIsReadBesideTheTerminal_ThenAllOfItIsReachedWithoutAnOverflow',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        _useTextScale(tester, scale);
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            repository: _Repository()..records.add(_record()),
+            terminalBuilder: _WorkbenchTerminalProbe().build,
+            runObservationBuilder: (_, _, _) => _runningRun(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+        await _toggleTerminalShortcut(tester);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final page = _workspacePage();
+        expect(
+          tester.getSize(page).height -
+              tester.widget<ListView>(page).padding!.vertical,
+          greaterThanOrEqualTo(640 - 36 - 37 - 300 - 24 - 48),
+        );
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: page, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+        // An overflow is reported when it is painted: every part of the page
+        // is brought into view once.
+        while (position.pixels < position.maxScrollExtent) {
+          position.jumpTo(
+            math.min(position.pixels + 80, position.maxScrollExtent),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${position.pixels}');
+        }
+        for (final part in <Finder>[
+          find.byKey(const Key('refresh-runs')),
+          find.byKey(const Key('run-row-run-1')),
+          find.byKey(const Key('run-control-pause')),
+          find.byKey(const Key('run-control-cancel')),
+          find.byKey(const Key('delivery-status')),
+          find.byKey(const Key('run-step-step-1')),
+        ]) {
+          await tester.ensureVisible(part);
+          await tester.pumpAndSettle();
+          _expectContainedAndHitTestable(tester, part);
+        }
+        for (final action in <Finder>[
+          find.byTooltip('Show context inspector'),
+          find.byTooltip('New terminal'),
+          find.byTooltip('Kill active terminal'),
+          find.byTooltip('Collapse terminal dock'),
+        ]) {
+          _expectContainedAndHitTestable(tester, action);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenTheMinimumWindow_WhenARunsOutputIsRead_ThenTheRunsRowIsStillInView',
+    (tester) async {
+      _useWindow(tester, const Size(900, 640));
+      await tester.pumpWidget(
+        _app(
+          windowed: true,
+          repository: _Repository()..records.add(_record()),
+          runObservationBuilder: (_, _, _) => _runningRun(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Output'));
+      await tester.pumpAndSettle();
+
+      // The test font's letters are twice as wide as the application's: what
+      // is one line there wraps here, and is taken off.
+      double wrapped(Iterable<Finder> line, double height) {
+        final box = line
+            .map(tester.getRect)
+            .reduce((a, b) => a.expandToInclude(b));
+        return math.max(0, box.height - height);
+      }
+
+      final extra =
+          wrapped(<Finder>[
+            for (final action in RunControlAction.values)
+              find.byKey(Key('run-control-${action.name}')),
+            find.text('Controls'),
+          ], BifrostSizes.control) +
+          wrapped(<Finder>[find.byKey(const Key('delivery-status'))], 22);
+      final page = tester.getRect(_workspacePage());
+      final row = tester.getRect(find.byKey(const Key('run-row-run-1')));
+      final output = tester.getRect(find.byKey(const Key('run-output-run-1')));
+      expect(output.bottom, lessThanOrEqualTo(page.bottom));
+      expect(row.top + extra, greaterThanOrEqualTo(page.top));
+    },
+  );
+
   for (final (chosen, system) in const <(ThemeMode, Brightness)>[
     (ThemeMode.dark, Brightness.light),
     (ThemeMode.light, Brightness.dark),
@@ -3573,3 +3695,135 @@ WorkflowDefinition _workflowDefinition({
   ],
   projectIds: projectIds,
 );
+
+/// The runs of a project as the application composes them: one run on its
+/// second of three steps, with six lines of output, its controls and its
+/// delivery.
+Widget _runningRun() => ActiveRunsPanel(
+  createController: () => RunObservationController(
+    projectId: 'id-1',
+    observe: const ObserveRuns(repository: _RunningRun()),
+    events: RunSummaryEvents(),
+  ),
+  createControlController: () => RunControlController(
+    control: ControlRun(
+      repository: const _RunningRunControls(),
+      execution: _NoExecution(),
+      worktrees: _NoWorktrees(),
+      newRecoveryId: () => 'recovery-1',
+      now: () => DateTime.utc(2026, 8, 7),
+    ),
+  ),
+  createDeliveryController: () =>
+      DeliveryController(repository: const _NoDelivery()),
+);
+
+final class _RunningRun implements RunObservationRepository {
+  const _RunningRun();
+
+  static final RunTopology _run = RunTopology(
+    runId: 'run-1',
+    projectId: 'id-1',
+    label: 'UC-06 Retries',
+    status: RunStatus.running,
+    currentStepPosition: 1,
+    createdAt: DateTime.utc(2026, 8, 7),
+    updatedAt: DateTime.utc(2026, 8, 7),
+    branchName: 'feature/run-1',
+    steps: <ObservedStep>[
+      for (final (index, (name, status)) in const <(String, RunStepStatus)>[
+        ('Plan', RunStepStatus.succeeded),
+        ('Execute', RunStepStatus.running),
+        ('Review', RunStepStatus.pending),
+      ].indexed)
+        ObservedStep(
+          snapshotStepId: 'step-$index',
+          position: index,
+          name: name,
+          kind: 'execute',
+          status: status,
+          attemptCount: index < 2 ? 1 : 0,
+          cli: 'codex',
+          model: 'gpt-5',
+          latestAttemptId: index == 1 ? 'attempt-1' : null,
+        ),
+    ],
+  );
+
+  @override
+  Future<List<RunTopology>> listObservable(String projectId) async =>
+      <RunTopology>[_run];
+
+  @override
+  Future<RunTopology?> topologyFor(String runId) async => _run;
+
+  @override
+  Future<ObservedOutput> readOutputTail({
+    required String runId,
+    required String attemptId,
+    int limit = ObserveRuns.defaultWindowSize,
+  }) async => ObservedOutput(
+    chunks: <RunOutputChunk>[
+      for (var line = 0; line < 6; line++)
+        RunOutputChunk(
+          channel: RunLogChannel.stdout,
+          bytes: utf8.encode('line $line'),
+        ),
+    ],
+    hasEarlier: false,
+    firstSequence: 0,
+    lastSequence: 5,
+  );
+
+  @override
+  Future<ObservedOutput> readOutputBefore({
+    required String runId,
+    required String attemptId,
+    required int beforeSequenceExclusive,
+    int limit = ObserveRuns.defaultWindowSize,
+  }) async => ObservedOutput.empty;
+
+  @override
+  Future<ObservedOutput> readOutputAfter({
+    required String runId,
+    required String attemptId,
+    required int afterSequenceExclusive,
+    int limit = ObserveRuns.defaultWindowSize,
+  }) async => ObservedOutput.empty;
+}
+
+final class _RunningRunControls implements RunControlRepository {
+  const _RunningRunControls();
+
+  @override
+  Future<RunControlView?> controlViewOf(String runId) async => RunControlView(
+    runId: runId,
+    status: RunStatus.running,
+    currentStepPosition: 1,
+    updatedAt: DateTime.utc(2026, 8, 7),
+    worktreePath: 'worktrees/$runId',
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoExecution implements RunExecutionControl {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _NoWorktrees implements RunWorktreeProbe {
+  @override
+  Future<bool> exists(String worktreePath) async => true;
+}
+
+final class _NoDelivery implements DeliveryRecordRepository {
+  const _NoDelivery();
+
+  @override
+  Future<DeliveryRecord?> findByRunId(String runId) async => null;
+
+  @override
+  Future<void> save(DeliveryRecord record) async {}
+}
