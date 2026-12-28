@@ -18,8 +18,9 @@ const TerminalStyle maestroTerminalStyle = TerminalStyle(
 ///
 /// Every colour but ANSI black reaches 4.5:1 on the background, plain and
 /// selected. Black is the palette's dark, which programs fill with or print
-/// on a coloured fill: it reaches 4.5:1 as text on every colour but bright
-/// black, and each colour reaches it on a black fill.
+/// on a coloured fill: it is held to 4.5:1 as text on each coloured fill, and
+/// each colour to it on a black fill. Bright black is a grey, not one of
+/// those fills; black on it is legible too, at about 11:1.
 ///
 /// The same tokens return the same instance: xterm lays every line out again
 /// when it is given another.
@@ -41,8 +42,10 @@ TerminalTheme _terminalTheme(MaestroThemeTokens tokens) {
     background: tokens.terminalSurface,
     foreground: neutrals.text,
     // xterm paints the cursor's block and the selection over the text, so
-    // what is under them shows only through their transparency.
-    cursor: accent.withValues(alpha: 0.75),
+    // what is under them shows only through their transparency. No opacity
+    // gives the cursor 3:1 on the background and the character under it the
+    // 4.5:1 of text: this one gives each at least 3:1, with the most room.
+    cursor: accent.withValues(alpha: 0.58),
     selection: accent.withValues(alpha: 0.25),
     black: const Color(0xFF000000),
     red: tones.error,

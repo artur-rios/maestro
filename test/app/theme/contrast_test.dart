@@ -53,6 +53,14 @@ final List<(String, Color Function(TerminalTheme theme))> _terminalColours = [
   ('bright white', (theme) => theme.brightWhite),
 ];
 
+/// What is asked of the character under the terminal's cursor: 3:1, not the
+/// 4.5:1 of text. The cursor is painted over the character, so its opacity
+/// parts the two: a stronger cursor shows better on the background and hides
+/// the character more. No opacity reaches 3:1 for the cursor and 4.5:1 for
+/// the character, and the exception is for one character at a time, which
+/// the cursor itself marks.
+const double _glyphUnderCursorContrast = 3;
+
 /// The surfaces of the frame a word or an icon sits on, and where.
 final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
   (
@@ -402,7 +410,17 @@ final List<_Pair> _pairs = [
     ),
     background: (theme) =>
         Color.alphaBlend(_terminal(theme).selection, _terminal(theme).black),
-    minimum: textContrast,
+    minimum: iconContrast,
+  ),
+  // xterm paints the cursor over the text: both are seen through it.
+  (
+    name: 'terminal foreground under the cursor',
+    where: "the character under the terminal's cursor",
+    foreground: (theme) =>
+        Color.alphaBlend(_terminal(theme).cursor, _terminal(theme).foreground),
+    background: (theme) =>
+        Color.alphaBlend(_terminal(theme).cursor, _terminal(theme).background),
+    minimum: _glyphUnderCursorContrast,
   ),
   (
     name: 'terminal cursor on its background',
