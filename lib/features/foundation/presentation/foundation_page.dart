@@ -1,4 +1,8 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maestro/app/maestro_empty_note.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -32,11 +36,7 @@ final class FoundationPage extends ConsumerWidget {
       ),
       loading: () => Material(
         key: const Key('foundation-section'),
-        color:
-            Theme.of(context)
-                .extension<MaestroThemeTokens>()
-                ?.workspaceSurface ??
-            Theme.of(context).colorScheme.surface,
+        color: MaestroThemeTokens.of(context).workspaceSurface,
         child: Semantics(
           label: 'Foundation status',
           child: const Center(child: CircularProgressIndicator()),
@@ -75,49 +75,35 @@ final class _FoundationReportViewState extends State<FoundationReportView> {
       widget.onInspectorChanged ?? WorkbenchInspectorScope.maybeOf(context),
     );
     final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     return Material(
       key: const Key('foundation-section'),
-      color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+      color: MaestroThemeTokens.of(context).workspaceSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: tokens?.toolbarHeight ?? 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Maestro', style: theme.textTheme.titleSmall),
-              ),
-            ),
-          ),
-          Divider(height: 1, color: tokens?.subtleBorder),
+          const MaestroSectionBar(title: Text('Maestro')),
+          const Divider(height: 1),
           Expanded(
             child: Semantics(
               label: 'Foundation $health',
               child: report.checks.isEmpty
-                  ? const Center(child: Text('Foundation ready'))
+                  ? const Center(
+                      child: MaestroEmptyNote(
+                        icon: Icons.monitor_heart_outlined,
+                        message: 'Foundation ready',
+                      ),
+                    )
                   : ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(BifrostSpace.s16),
                       children: <Widget>[
                         Text(
                           'System diagnostics: $health',
                           style: theme.textTheme.titleLarge,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: BifrostSpace.s8),
                         for (final check in report.checks) ...<Widget>[
-                          ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                            ),
-                            title: Text(check.message),
-                            subtitle: check.remediation == null
-                                ? null
-                                : Text(check.remediation!),
-                          ),
-                          Divider(height: 1, color: tokens?.subtleBorder),
+                          _CheckRow(check: check),
+                          const Divider(height: 1),
                         ],
                       ],
                     ),
@@ -158,6 +144,38 @@ final class _FoundationReportViewState extends State<FoundationReportView> {
       publisher(snapshot);
     });
   }
+}
+
+/// A check: its state's icon before what it found, and under that what to do.
+final class _CheckRow extends StatelessWidget {
+  const _CheckRow({required this.check});
+
+  final FoundationCheck check;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    dense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: BifrostSpace.s8),
+    title: MaestroFeedback(
+      tone: switch (check.health) {
+        FoundationHealth.ready => BifrostTone.success,
+        FoundationHealth.degraded => BifrostTone.warning,
+        FoundationHealth.blocked => BifrostTone.error,
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(check.message),
+          if (check.remediation case final remediation?)
+            Text(
+              remediation,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: BifrostColors.of(context).muted),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 WorkbenchInspectorSnapshot _foundationInspectorSnapshot(

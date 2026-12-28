@@ -2457,6 +2457,25 @@ final List<Screen> screens = <Screen>[
     expects: const <Object>['System diagnostics: ready'],
   ),
   Screen(
+    'health-warning',
+    open: (tester, mode) async {
+      final world = await _workbench(
+        tester,
+        mode,
+        before: (world) => world.probes = <FoundationProbe>[
+          FakeFoundationProbe.ready('storage'),
+          FakeFoundationProbe.degraded(
+            'codex',
+            'Sign in to Codex with `codex login`, then refresh.',
+          ),
+        ],
+      );
+      await _tap(tester, find.text('Health').first);
+      return world;
+    },
+    expects: const <Object>['System diagnostics: degraded'],
+  ),
+  Screen(
     'health-degraded',
     open: (tester, mode) async {
       final world = await _workbench(
