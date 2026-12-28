@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -219,12 +221,10 @@ final class _ActiveRunsPanelState extends State<ActiveRunsPanel> {
                             tokens?.subtleBorder ??
                             theme.colorScheme.outlineVariant,
                       ),
-                      borderRadius: BorderRadius.circular(
-                        tokens?.smallRadius ?? 4,
-                      ),
+                      borderRadius: BorderRadius.circular(BifrostRadius.field),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(BifrostSpace.s12),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 240),
                         child: SingleChildScrollView(
@@ -604,18 +604,17 @@ final class _OutputChunk extends StatelessWidget {
     // flattened into one undifferentiated stream.
     final color = switch (chunk.channel) {
       RunLogChannel.stdout =>
-        tokens?.terminalForeground ?? const Color(0xFFF2F0F7),
-      RunLogChannel.stderr => tokens?.terminalError ?? const Color(0xFFFFB4AB),
-      RunLogChannel.system => tokens?.terminalAccent ?? const Color(0xFFB9C3FF),
+        tokens?.terminalForeground ?? theme.colorScheme.onInverseSurface,
+      RunLogChannel.stderr =>
+        tokens?.terminalError ?? theme.colorScheme.onInverseSurface,
+      RunLogChannel.system =>
+        tokens?.terminalAccent ?? theme.colorScheme.onInverseSurface,
     };
     return Semantics(
       label: '${_channelLabel(chunk.channel)} output',
       child: Text(
         chunk.text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: color,
-          fontFamily: 'monospace',
-        ),
+        style: maestroMono(context).copyWith(color: color),
       ),
     );
   }

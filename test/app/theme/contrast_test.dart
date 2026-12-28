@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_terminal_theme.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
 
 import '../../../test_support/contrast.dart';
 
@@ -22,6 +24,34 @@ MaestroThemeTokens _tokens(ThemeData theme) =>
     theme.extension<MaestroThemeTokens>()!;
 
 BifrostColors _bifrost(ThemeData theme) => theme.extension<BifrostColors>()!;
+
+/// The theme the terminal dock is drawn under in both brightnesses
+/// (Decision 6); `workbench_terminal_dock_test.dart` proves that it is.
+final ThemeData _dock = maestroTheme(Brightness.dark);
+
+TerminalTheme _terminal(ThemeData theme) =>
+    maestroTerminalThemeOf(_tokens(theme));
+
+/// What a program prints in: the default colour and the sixteen ANSI ones.
+final List<(String, Color Function(TerminalTheme theme))> _terminalColours = [
+  ('foreground', (theme) => theme.foreground),
+  ('black', (theme) => theme.black),
+  ('red', (theme) => theme.red),
+  ('green', (theme) => theme.green),
+  ('yellow', (theme) => theme.yellow),
+  ('blue', (theme) => theme.blue),
+  ('magenta', (theme) => theme.magenta),
+  ('cyan', (theme) => theme.cyan),
+  ('white', (theme) => theme.white),
+  ('bright black', (theme) => theme.brightBlack),
+  ('bright red', (theme) => theme.brightRed),
+  ('bright green', (theme) => theme.brightGreen),
+  ('bright yellow', (theme) => theme.brightYellow),
+  ('bright blue', (theme) => theme.brightBlue),
+  ('bright magenta', (theme) => theme.brightMagenta),
+  ('bright cyan', (theme) => theme.brightCyan),
+  ('bright white', (theme) => theme.brightWhite),
+];
 
 /// The surfaces of the frame a word or an icon sits on, and where.
 final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
@@ -145,17 +175,82 @@ final List<_Pair> _pairs = [
     minimum: textContrast,
   ),
   (
-    name: 'onSurface on terminalSurface',
-    where: "the terminal dock's session count and selected tab",
-    foreground: (theme) => theme.colorScheme.onSurface,
+    name: 'onSurface on the dock',
+    where: "the terminal dock's session count, selected tab and messages",
+    foreground: (_) => _dock.colorScheme.onSurface,
     background: (theme) => _tokens(theme).terminalSurface,
     minimum: textContrast,
   ),
   (
-    name: 'onSurfaceVariant on terminalSurface',
+    name: 'onSurfaceVariant on the dock',
     where: "the terminal dock's unselected tabs and its toolbar's icons",
-    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
+    foreground: (_) => _dock.colorScheme.onSurfaceVariant,
     background: (theme) => _tokens(theme).terminalSurface,
+    minimum: textContrast,
+  ),
+  (
+    name: 'primary on the dock',
+    where: "the line under the dock's selected tab, its focus ring",
+    foreground: (_) => _dock.colorScheme.primary,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'info on the dock',
+    where: "the icon of an exited terminal's message",
+    foreground: (_) => _bifrost(_dock).info,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'error on the dock',
+    where: "the icon of a failed terminal's message",
+    foreground: (_) => _bifrost(_dock).error,
+    background: (theme) => _tokens(theme).terminalSurface,
+    minimum: iconContrast,
+  ),
+  for (final (name, colour) in _terminalColours) ...[
+    (
+      name: 'terminal $name on its background',
+      where: 'what a program prints',
+      foreground: (theme) => colour(_terminal(theme)),
+      background: (theme) => _terminal(theme).background,
+      minimum: textContrast,
+    ),
+    // xterm paints the selection over the text: both are seen through it.
+    (
+      name: 'terminal $name selected',
+      where: 'what a program prints, under the selection',
+      foreground: (theme) => Color.alphaBlend(
+        _terminal(theme).selection,
+        colour(_terminal(theme)),
+      ),
+      background: (theme) => Color.alphaBlend(
+        _terminal(theme).selection,
+        _terminal(theme).background,
+      ),
+      minimum: textContrast,
+    ),
+  ],
+  (
+    name: 'terminal cursor on its background',
+    where: "the terminal's cursor",
+    foreground: (theme) => _terminal(theme).cursor,
+    background: (theme) => _terminal(theme).background,
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminal search hit',
+    where: 'the words of a search hit in the terminal',
+    foreground: (theme) => _terminal(theme).searchHitForeground,
+    background: (theme) => _terminal(theme).searchHitBackground,
+    minimum: textContrast,
+  ),
+  (
+    name: 'terminal current search hit',
+    where: 'the words of the current search hit in the terminal',
+    foreground: (theme) => _terminal(theme).searchHitForeground,
+    background: (theme) => _terminal(theme).searchHitBackgroundCurrent,
     minimum: textContrast,
   ),
   (
@@ -211,18 +306,7 @@ final List<_Pair> _pairs = [
 /// The pairs that fall under AA today in at least one theme, each with the
 /// task of the plan that repairs it. The list only shrinks: a pair that
 /// reaches AA in both themes fails the test until it is taken off.
-const Map<String, ({int task, String why})> _pending = {
-  'onSurface on terminalSurface': (
-    task: 4,
-    why:
-        "the light theme's page text on the dark dock (Decision 6 draws "
-        "the dock under Maestro's dark theme)",
-  ),
-  'onSurfaceVariant on terminalSurface': (
-    task: 4,
-    why: "the light theme's muted text and icons on the dark dock",
-  ),
-};
+const Map<String, ({int task, String why})> _pending = {};
 
 /// Every colour pair Maestro composes reaches WCAG AA in both themes
 /// (Global Constraints of the Bifrost redesign).

@@ -17,7 +17,7 @@ import '../../../test_support/pending_counts.dart';
 /// The theme files are where Maestro's own colours live: the terminal's
 /// output colours, dark in both brightnesses (Decision 6), in
 /// `lib/app/maestro_theme.dart`, and the terminal's palette in
-/// `lib/app/maestro_terminal_theme.dart` once Task 4 writes it.
+/// `lib/app/maestro_terminal_theme.dart`.
 void main() {
   /// Whether [path] is one of the theme files, where colours may be named.
   bool isThemeFile(String path) =>
@@ -77,16 +77,6 @@ void main() {
   /// that goes down fails until it is lowered here, and a file that no
   /// longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
-      task: 4,
-      what: "an unselected tab's transparent fill",
-      counts: {'a colour literal': 1},
-    ),
-    'lib/features/runs/presentation/active_runs_panel.dart': (
-      task: 4,
-      what: "the output box's three fallback colours",
-      counts: {'a colour literal': 3},
-    ),
     'lib/features/authentication/presentation/authentication_page.dart': (
       task: 5,
       what: "the recovery codes' black barrier",

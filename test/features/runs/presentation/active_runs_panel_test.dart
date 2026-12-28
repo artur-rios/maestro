@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
@@ -264,6 +265,43 @@ void main() {
       }
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenOutputIsShown_ThenItIsBifrostsMonoInADarkBox',
+      (tester) async {
+        final repository = _Repository()
+          ..runs.add(_topology('run-1'))
+          ..output['attempt-1'] = <(RunLogChannel, String)>[
+            (RunLogChannel.stdout, 'building'),
+            (RunLogChannel.stderr, 'warning'),
+            (RunLogChannel.system, 'step started'),
+          ];
+        await _pump(tester, repository, theme: maestroTheme(brightness));
+
+        for (final text in <String>['building', 'warning', 'step started']) {
+          final style = tester.widget<Text>(find.text(text)).style!;
+          expect(style.fontFamily, BifrostTextStyles.mono.fontFamily);
+          expect(style.fontSize, BifrostTextStyles.mono.fontSize);
+          expect(style.height, BifrostTextStyles.mono.height);
+        }
+        final box =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: find.byKey(const Key('run-output-run-1')),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(box.color, BifrostNeutrals.dark.background);
+        expect(box.borderRadius, BorderRadius.circular(BifrostRadius.field));
+      },
+    );
+  }
 
   testWidgets('GivenUndecodableOutput_WhenRendered_ThenReplacementIsShown', (
     tester,

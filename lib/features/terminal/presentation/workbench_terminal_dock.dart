@@ -1,7 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_terminal_theme.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/features/terminal/domain/terminal_launch_target.dart';
 import 'package:maestro/features/terminal/domain/terminal_models.dart';
@@ -11,12 +16,11 @@ import 'package:maestro/features/terminal/presentation/workbench_terminal_manage
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
-const _terminalTextStyle = TerminalStyle(
-  fontFamily: 'MesloLGM Nerd Font',
-  fontFamilyFallback: <String>['monospace'],
-  fontSize: 13,
-  height: 1.2,
-);
+/// The thickness of the line under the selected tab.
+const double _selectedTabLine = 2;
+
+/// The size of the status icon before a tab's name.
+const double _tabIconSize = 14;
 
 enum _TerminalTabStatus { idle, starting, running, exited, failed }
 
@@ -230,6 +234,15 @@ final class _WorkbenchTerminalDockState extends State<WorkbenchTerminalDock> {
   @override
   Widget build(BuildContext context) {
     if (!_manager.isVisible) return const SizedBox.shrink();
+    // The terminal is dark in both themes, and so is everything around it:
+    // what the dock draws takes its colours from Maestro's dark theme.
+    return Theme(
+      data: maestroTheme(Brightness.dark),
+      child: Builder(builder: _dock),
+    );
+  }
+
+  Widget _dock(BuildContext context) {
     final tokens = MaestroThemeTokens.of(context);
     final availableSize = MediaQuery.sizeOf(context);
     final dockHeight = availableSize.width < 720
@@ -248,69 +261,81 @@ final class _WorkbenchTerminalDockState extends State<WorkbenchTerminalDock> {
             color: tokens.terminalSurface,
             border: Border(top: BorderSide(color: tokens.subtleBorder)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              SizedBox(
-                key: const Key('terminal-toolbar'),
-                height: tokens.toolbarHeight,
-                child: Row(
-                  children: <Widget>[
-                    Expanded(child: _TerminalTabStrip(manager: _manager)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '${_manager.entries.length} '
-                        '${_manager.entries.length == 1 ? 'terminal' : 'terminals'}',
-                        key: const Key('terminal-session-count'),
-                      ),
-                    ),
-                    _ToolbarAction(
-                      actionKey: const Key('new-terminal'),
-                      tooltip: 'New terminal',
-                      onPressed: () =>
-                          unawaited(_manager.create(widget.launchTarget)),
-                      icon: Icons.add,
-                    ),
-                    _ToolbarAction(
-                      actionKey: const Key('kill-terminal'),
-                      tooltip: 'Kill active terminal',
-                      onPressed: _manager.isKilling
-                          ? null
-                          : () => unawaited(_manager.killActive()),
-                      icon: Icons.delete_outline,
-                    ),
-                    _ToolbarAction(
-                      actionKey: const Key('collapse-terminal'),
-                      tooltip: 'Collapse terminal dock',
-                      onPressed: _manager.hide,
-                      icon: Icons.keyboard_arrow_down,
-                    ),
-                  ],
+          // Gives the dock's words the dark theme's text style: the one
+          // around them is the page's.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                MaestroStrip(
+                  key: const Key('terminal-toolbar'),
+                  child: _toolbar(context),
                 ),
-              ),
-              if (_inactiveStatusAnnouncement case final announcement?)
-                Semantics(
-                  key: const Key('terminal-inactive-status-announcement'),
-                  container: true,
-                  liveRegion: true,
-                  label: announcement,
-                  child: const SizedBox.shrink(),
+                if (_inactiveStatusAnnouncement case final announcement?)
+                  Semantics(
+                    key: const Key('terminal-inactive-status-announcement'),
+                    container: true,
+                    liveRegion: true,
+                    label: announcement,
+                    child: const SizedBox.shrink(),
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BifrostSpace.s12,
+                      BifrostSpace.s8,
+                      BifrostSpace.s12,
+                      BifrostSpace.s12,
+                    ),
+                    child: LayoutBuilder(builder: _activeTerminalBody),
+                  ),
                 ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: _activeTerminalBody(),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _activeTerminalBody() {
+  Widget _toolbar(BuildContext context) => Row(
+    children: <Widget>[
+      Expanded(child: _TerminalTabStrip(manager: _manager)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BifrostSpace.s8),
+        child: Text(
+          '${_manager.entries.length} '
+          '${_manager.entries.length == 1 ? 'terminal' : 'terminals'}',
+          key: const Key('terminal-session-count'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+      _ToolbarAction(
+        actionKey: const Key('new-terminal'),
+        tooltip: 'New terminal',
+        onPressed: () => unawaited(_manager.create(widget.launchTarget)),
+        icon: Icons.add,
+      ),
+      _ToolbarAction(
+        actionKey: const Key('kill-terminal'),
+        tooltip: 'Kill active terminal',
+        onPressed: _manager.isKilling
+            ? null
+            : () => unawaited(_manager.killActive()),
+        icon: Icons.delete_outline,
+      ),
+      _ToolbarAction(
+        actionKey: const Key('collapse-terminal'),
+        tooltip: 'Collapse terminal dock',
+        onPressed: _manager.hide,
+        icon: Icons.keyboard_arrow_down,
+      ),
+      const SizedBox(width: BifrostSpace.s4),
+    ],
+  );
+
+  Widget _activeTerminalBody(BuildContext context, BoxConstraints room) {
     final entry = _manager.activeEntry;
     if (entry == null) return const SizedBox.shrink();
     final state = entry.controller.state;
@@ -318,6 +343,14 @@ final class _WorkbenchTerminalDockState extends State<WorkbenchTerminalDock> {
     final isRunning = state.status == TerminalSessionStatus.running;
     final hasMessage =
         state.isBusy || state.exit != null || state.failure != null;
+    // A message too long for its room scrolls. Beside a running terminal it
+    // has half of the dock at most.
+    Widget bounded(Widget message) => isRunning
+        ? ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: room.maxHeight / 2),
+            child: message,
+          )
+        : Flexible(child: message);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -328,22 +361,26 @@ final class _WorkbenchTerminalDockState extends State<WorkbenchTerminalDock> {
             child: const LinearProgressIndicator(key: Key('terminal-starting')),
           ),
         if (state.exit case final exit?)
-          _TerminalMessage(
-            key: const Key('terminal-exit'),
-            label: 'Terminal exited',
-            message: 'The shell exited with code ${exit.exitCode}.',
-            remediation: 'Open a new terminal to start another session.',
-            isError: false,
+          bounded(
+            _TerminalMessage(
+              key: const Key('terminal-exit'),
+              label: 'Terminal exited',
+              message: 'The shell exited with code ${exit.exitCode}.',
+              remediation: 'Open a new terminal to start another session.',
+              tone: BifrostTone.info,
+            ),
           ),
         if (state.failure case final failure?)
-          _TerminalMessage(
-            key: const Key('terminal-failure'),
-            label: 'Terminal error',
-            message: failure.message,
-            remediation: failure.remediation,
-            isError: true,
+          bounded(
+            _TerminalMessage(
+              key: const Key('terminal-failure'),
+              label: 'Terminal error',
+              message: failure.message,
+              remediation: failure.remediation,
+              tone: BifrostTone.error,
+            ),
           ),
-        if (isRunning && hasMessage) const SizedBox(height: 8),
+        if (isRunning && hasMessage) const SizedBox(height: BifrostSpace.s8),
         if (isRunning)
           Expanded(
             child: Semantics(
@@ -355,7 +392,8 @@ final class _WorkbenchTerminalDockState extends State<WorkbenchTerminalDock> {
                 controller: resources.viewController,
                 focusNode: resources.focusNode,
                 backgroundOpacity: 1,
-                textStyle: _terminalTextStyle,
+                theme: maestroTerminalTheme(context),
+                textStyle: maestroTerminalStyle,
                 onKeyEvent: _handleTerminalKeyEvent,
               ),
             ),
@@ -391,6 +429,14 @@ final class _TerminalTab extends StatelessWidget {
     final selected = manager.activeEntry?.id == entry.id;
     final status = _terminalStatusPresentation(entry.controller.state);
     final theme = Theme.of(context);
+    final style = selected
+        ? theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: BifrostTypeScale.button.weight,
+          )
+        : theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          );
     final description =
         entry.target.workingDirectory ??
         entry.target.failure?.message ??
@@ -406,37 +452,39 @@ final class _TerminalTab extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: description,
-        child: TextButton(
-          onPressed: select,
-          style: TextButton.styleFrom(
-            foregroundColor: selected
-                ? theme.colorScheme.onSurface
-                : theme.colorScheme.onSurfaceVariant,
-            backgroundColor: selected
-                ? theme.colorScheme.surfaceContainerHighest
-                : Colors.transparent,
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            shape: const RoundedRectangleBorder(),
+        // The selected tab is told by its weight and by the line under it.
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: selected
+                ? Border(
+                    bottom: BorderSide(
+                      color: theme.colorScheme.primary,
+                      width: _selectedTabLine,
+                    ),
+                  )
+                : null,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                status.icon,
-                key: Key('terminal-tab-status-${entry.id}'),
-                size: 14,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                entry.label,
-                key: Key('terminal-tab-label-${entry.id}'),
-                maxLines: 1,
-                style: TextStyle(
-                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          child: TextButton(
+            onPressed: select,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  status.icon,
+                  key: Key('terminal-tab-status-${entry.id}'),
+                  size: _tabIconSize,
+                  color: style?.color,
                 ),
-              ),
-            ],
+                const SizedBox(width: BifrostSpace.s4),
+                Text(
+                  entry.label,
+                  key: Key('terminal-tab-label-${entry.id}'),
+                  maxLines: 1,
+                  style: style,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -501,15 +549,10 @@ final class _ToolbarAction extends StatelessWidget {
     enabled: onPressed != null,
     onTap: onPressed,
     excludeSemantics: true,
-    child: SizedBox.square(
-      dimension: 36,
-      child: IconButton(
-        tooltip: tooltip,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 18),
-      ),
+    child: MaestroStripButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: icon,
     ),
   );
 }
@@ -519,37 +562,30 @@ final class _TerminalMessage extends StatelessWidget {
     required this.label,
     required this.message,
     required this.remediation,
-    required this.isError,
+    required this.tone,
     super.key,
   });
 
   final String label;
   final String message;
   final String remediation;
-  final bool isError;
+  final BifrostTone tone;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: '$label. $message. $remediation',
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: isError ? scheme.errorContainer : scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[Text(message), Text(remediation)],
-            ),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: '$label. $message. $remediation',
+    child: ExcludeSemantics(
+      child: SingleChildScrollView(
+        child: MaestroFeedback(
+          tone: tone,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[Text(message), Text(remediation)],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

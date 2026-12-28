@@ -18,10 +18,10 @@ typedef _Exceptions =
 /// come from `BifrostSpace`, `BifrostRadius` and `BifrostSizes`, mono text is
 /// `BifrostTextStyles.mono`.
 ///
-/// The theme files (`lib/app/maestro_theme*.dart`, and
-/// `lib/app/maestro_terminal_theme.dart` once Task 4 writes it) build the
-/// look and are not scanned. Three exceptions are named for good, each in one
-/// place and bounded: the frame piece of Decision 2, the terminal dock's dark
+/// The theme files (`lib/app/maestro_theme*.dart` and
+/// `lib/app/maestro_terminal_theme.dart`) build the look and are not
+/// scanned. Three exceptions are named for good, each in one place and
+/// bounded: the frame piece of Decision 2, the terminal dock's dark
 /// theme of Decision 6 and the permanent-delete button of Decision 11.
 void main() {
   /// Whether [path] is one of the theme files, which build the look.
@@ -104,7 +104,7 @@ void main() {
       reason:
           "the dock is drawn under Maestro's dark theme in both "
           'brightnesses, by one Theme(data:)',
-      writtenBy: 4,
+      writtenBy: null,
       may: {'a theme overridden for a subtree': 1},
     ),
     'lib/features/projects/presentation/project_workspace_page.dart': (
@@ -123,31 +123,14 @@ void main() {
   /// count that goes up fails, one that goes down fails until it is lowered
   /// here, and a file that no longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    // Task 4: the terminal dock and the run output's box; the rest of
-    // the active runs is Task 7's.
-    'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
-      task: 4,
-      what:
-          "the tab's styleFrom, the selected tab's weight, Meslo's "
-          "TextStyle and family, a session message's radius",
-      counts: {
-        'a button styled by hand': 1,
-        'a text style built by hand': 1,
-        'a font weight typed by hand': 2,
-        'a font family named by hand': 1,
-        'a radius typed by hand': 1,
-      },
-    ),
+    // Task 7: the rest of the active runs.
     'lib/features/runs/presentation/active_runs_panel.dart': (
       task: 7,
-      what:
-          "the output box's monospace family and radius (Task 4); the "
-          "error lines' TextStyle, the run card's radius and bold title",
+      what: "the error lines' TextStyle, the current step's radius and weight",
       counts: {
         'a text style built by hand': 2,
         'a font weight typed by hand': 1,
-        'a font family named by hand': 1,
-        'a radius typed by hand': 2,
+        'a radius typed by hand': 1,
       },
     ),
     // Task 5: authentication, the recovery codes, the appearance

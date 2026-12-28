@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show SemanticsAction, Tristate;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_terminal_theme.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/features/terminal/application/open_project_terminal.dart';
@@ -16,6 +19,8 @@ import 'package:maestro/features/terminal/presentation/workbench_terminal_dock.d
 import 'package:maestro/features/terminal/presentation/workbench_terminal_manager.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
+
+import '../../../../test_support/contrast.dart';
 
 void main() {
   group('WorkbenchTerminalDock', () {
@@ -774,7 +779,273 @@ void main() {
         expect(fixture.sessions.single.closeCallCount, 1);
       },
     );
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'GivenThe${brightness.name}Theme_WhenTheDockIsShown_ThenItsToolbarIsLegibleOnItsStrip',
+        (tester) async {
+          final fixture = await _pumpDock(
+            tester,
+            target: _homeTarget(),
+            brightness: brightness,
+          );
+          await fixture.manager.create(fixture.target);
+          await fixture.manager.create(fixture.target);
+          await tester.pumpAndSettle();
+          final strip = _dockColour(tester);
+
+          final ratios = <String, double>{
+            for (final entry in fixture.manager.entries)
+              for (final part in <String>['label', 'status'])
+                '${entry.label} $part': contrastRatio(
+                  _inkOf(tester, Key('terminal-tab-$part-${entry.id}')),
+                  strip,
+                ),
+            for (final key in <String>[
+              'terminal-session-count',
+              'new-terminal',
+              'kill-terminal',
+              'collapse-terminal',
+            ])
+              key: contrastRatio(_inkOf(tester, Key(key)), strip),
+          };
+
+          expect(ratios, hasLength(8));
+          expect(
+            {
+              for (final MapEntry(key: name, value: ratio) in ratios.entries)
+                if (ratio < textContrast) name: ratio.toStringAsFixed(2),
+            },
+            isEmpty,
+            reason: 'under $textContrast:1 on the strip',
+          );
+        },
+      );
+
+      testWidgets(
+        'GivenThe${brightness.name}Theme_WhenTheDockIsShown_ThenItAndItsTerminalAreAsDark',
+        (tester) async {
+          final fixture = await _pumpDock(
+            tester,
+            target: _homeTarget(),
+            brightness: brightness,
+          );
+          await fixture.manager.show(fixture.target);
+          await tester.pumpAndSettle();
+          final page = maestroTheme(brightness)
+              .extension<MaestroThemeTokens>()!;
+          final view = tester.widget<TerminalView>(find.byType(TerminalView));
+
+          expect(_dockColour(tester), page.terminalSurface);
+          expect(_dockColour(tester), BifrostNeutrals.dark.background);
+          expect(
+            view.theme,
+            same(
+              maestroTerminalTheme(tester.element(find.byType(TerminalView))),
+            ),
+          );
+          expect(view.theme.background, page.terminalSurface);
+          expect(view.theme.foreground, BifrostNeutrals.dark.text);
+          expect(
+            Theme.of(tester.element(find.byType(TerminalView))).brightness,
+            Brightness.dark,
+          );
+        },
+      );
+
+      testWidgets(
+        'GivenThe${brightness.name}Theme_WhenATerminalEndsOrFails_ThenAnIconAndLegibleWordsSaySo',
+        (tester) async {
+          const failure = TerminalFailure(
+            code: TerminalFailure.folderUnavailableCode,
+            message: 'The home folder is unavailable.',
+            remediation: 'Configure a readable home folder, then try again.',
+          );
+          for (final (target, key, tone)
+              in <(TerminalLaunchTarget, Key, BifrostTone)>[
+                (_homeTarget(), const Key('terminal-exit'), BifrostTone.info),
+                (
+                  TerminalLaunchTarget.failure(failure),
+                  const Key('terminal-failure'),
+                  BifrostTone.error,
+                ),
+              ]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            final fixture = await _pumpDock(
+              tester,
+              target: target,
+              brightness: brightness,
+            );
+            await fixture.manager.show(fixture.target);
+            await tester.pumpAndSettle();
+            if (tone == BifrostTone.info) {
+              fixture.sessions.single.exitWith(137);
+              await tester.pumpAndSettle();
+            }
+
+            final message = find.byKey(key);
+            final feedback = find.descendant(
+              of: message,
+              matching: find.byType(MaestroFeedback),
+            );
+            expect(tester.widget<MaestroFeedback>(feedback).tone, tone);
+            final words = tester.widgetList<RichText>(
+              find.descendant(
+                of: find.descendant(of: message, matching: find.byType(Text)),
+                matching: find.byType(RichText),
+              ),
+            );
+            expect(words, hasLength(2));
+            for (final line in words) {
+              expect(
+                contrastRatio(line.text.style!.color!, _dockColour(tester)),
+                greaterThanOrEqualTo(textContrast),
+                reason: line.text.toPlainText(),
+              );
+            }
+          }
+        },
+      );
+    }
+
+    testWidgets(
+      'GivenTwoTabs_WhenOneIsSelected_ThenOnlyItIsUnderlinedInTheAccent',
+      (tester) async {
+        final fixture = await _pumpDock(tester, target: _homeTarget());
+        await fixture.manager.create(fixture.target);
+        await fixture.manager.create(fixture.target);
+        await tester.pumpAndSettle();
+        final accent = BifrostAccents.maestro.dark;
+
+        for (final selected in fixture.manager.entries.reversed) {
+          await tester.tap(find.byKey(Key('terminal-tab-${selected.id}')));
+          await tester.pumpAndSettle();
+          for (final entry in fixture.manager.entries) {
+            final underline = _underlineOf(tester, entry.id);
+            if (entry.id == selected.id) {
+              expect(underline?.color, accent, reason: entry.label);
+              expect(underline?.width, 2, reason: entry.label);
+            } else {
+              expect(underline, isNull, reason: entry.label);
+            }
+          }
+        }
+        expect(
+          contrastRatio(accent, _dockColour(tester)),
+          greaterThanOrEqualTo(iconContrast),
+        );
+      },
+    );
+
+    testWidgets(
+      'GivenARunningSession_WhenTheAppsThemeChanges_ThenTheTerminalIsKeptAsItWas',
+      (tester) async {
+        final fixture = await _pumpDock(tester, target: _homeTarget());
+        await fixture.manager.show(fixture.target);
+        await tester.pumpAndSettle();
+        final state = tester.state(find.byType(TerminalView));
+        final theme = tester
+            .widget<TerminalView>(find.byType(TerminalView))
+            .theme;
+
+        await _pumpFixture(tester, fixture, brightness: Brightness.dark);
+
+        expect(tester.state(find.byType(TerminalView)), same(state));
+        // xterm lays every line out again when it is given another instance.
+        expect(
+          tester.widget<TerminalView>(find.byType(TerminalView)).theme,
+          same(theme),
+        );
+        expect(fixture.openRequests, hasLength(1));
+        expect(fixture.sessions.single.closeCallCount, 0);
+      },
+    );
+
+    for (final scale in <double>[1, 1.5, 2]) {
+      testWidgets(
+        'GivenTheMinimumWindowAndTextAt${scale}TimesItsSize_WhenTerminalsRunEndAndFail_ThenNothingOverflowsAndTheActionsAreReached',
+        (tester) async {
+          // The dock's width in the 900 px window: less the navigator (280),
+          // the window's sides and the gap between the panes (8 each).
+          tester.view.physicalSize = const Size(900 - 280 - 3 * 8, 640);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          void reached(String when) {
+            expect(tester.takeException(), isNull, reason: when);
+            for (final key in <String>[
+              'new-terminal',
+              'kill-terminal',
+              'collapse-terminal',
+            ]) {
+              final action = find.byKey(Key(key));
+              expect(tester.getSize(action), const Size.square(36));
+              expect(action.hitTestable(), findsOneWidget, reason: key);
+            }
+          }
+
+          final fixture = await _pumpDock(
+            tester,
+            target: _homeTarget(),
+            closure: TerminalClosure.incomplete,
+          );
+          for (var index = 0; index < 5; index++) {
+            await fixture.manager.create(fixture.target);
+          }
+          await tester.pumpAndSettle();
+          reached('five running');
+
+          await fixture.manager.activeEntry!.controller.close();
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('terminal-failure')), findsOneWidget);
+          expect(find.byType(TerminalView), findsOneWidget);
+          reached('a failed close');
+
+          await fixture.manager.create(fixture.target);
+          await tester.pumpAndSettle();
+          fixture.sessions.last.exitWith(137);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('terminal-exit')), findsOneWidget);
+          reached('an exit');
+        },
+      );
+    }
   });
+}
+
+/// The colour the dock is painted in.
+Color _dockColour(WidgetTester tester) {
+  final dock = tester.widget<DecoratedBox>(
+    find.byKey(const Key('terminal-dock')),
+  );
+  return (dock.decoration as BoxDecoration).color!;
+}
+
+/// The colour the words or the icon at [key] are drawn in.
+Color _inkOf(WidgetTester tester, Key key) => tester
+    .widget<RichText>(
+      find.descendant(of: find.byKey(key), matching: find.byType(RichText)),
+    )
+    .text
+    .style!
+    .color!;
+
+/// The line drawn under the tab of the entry [id], over its button.
+BorderSide? _underlineOf(WidgetTester tester, String id) {
+  final decorated = tester.widgetList<DecoratedBox>(
+    find.descendant(
+      of: find.byKey(Key('terminal-tab-$id')),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+  for (final box in decorated) {
+    if (box.position != DecorationPosition.foreground) continue;
+    if ((box.decoration as BoxDecoration).border case final Border border) {
+      return border.bottom;
+    }
+  }
+  return null;
 }
 
 Future<_DockFixture> _pumpDock(
@@ -783,6 +1054,7 @@ Future<_DockFixture> _pumpDock(
   TerminalClosure closure = TerminalClosure.closed,
   bool delayClose = false,
   bool delayOpen = false,
+  Brightness brightness = Brightness.light,
 }) async {
   final fixture = _DockFixture(
     target,
@@ -790,14 +1062,18 @@ Future<_DockFixture> _pumpDock(
     delayClose: delayClose,
     delayOpen: delayOpen,
   );
-  await _pumpFixture(tester, fixture);
+  await _pumpFixture(tester, fixture, brightness: brightness);
   return fixture;
 }
 
-Future<void> _pumpFixture(WidgetTester tester, _DockFixture fixture) async {
+Future<void> _pumpFixture(
+  WidgetTester tester,
+  _DockFixture fixture, {
+  Brightness brightness = Brightness.light,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: maestroTheme(Brightness.light),
+      theme: maestroTheme(brightness),
       home: Scaffold(
         body: Focus(
           focusNode: fixture.workbenchFocusNode,

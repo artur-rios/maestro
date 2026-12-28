@@ -34,10 +34,9 @@
 //
 // What the pictures cannot show:
 // - The fonts are the application's own (Bifrost's Geist and JetBrains Mono,
-//   Meslo for the terminal), except `monospace`, which the recovery codes,
-//   the run output and the terminal's fallback still name and a desktop
-//   resolves through fontconfig: Meslo stands in for it (see
-//   `loadScreenshotFonts`).
+//   Meslo for the terminal), except `monospace`, which the recovery codes
+//   still name and a desktop resolves through fontconfig: Meslo stands in
+//   for it (see `loadScreenshotFonts`).
 // - A real shell: the terminal's sessions are fakes that write ANSI text.
 // - Hover and pressed states, and the narrow layout (under 720 pixels, which
 //   no window of the application reaches).
