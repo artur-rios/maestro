@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/features/delivery/domain/delivery_record.dart';
 import 'package:maestro/features/delivery/presentation/delivery_controller.dart';
@@ -50,54 +53,54 @@ final class _DeliveryPanelState extends State<DeliveryPanel> {
   Widget build(BuildContext context) {
     final state = _controller.state;
     final record = state.record;
-    final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     return Material(
       key: const Key('delivery-section'),
-      color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+      color: MaestroThemeTokens.of(context).workspaceSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: tokens?.toolbarHeight ?? 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Delivery', style: theme.textTheme.titleSmall),
-              ),
-            ),
-          ),
-          Divider(height: 1, color: tokens?.subtleBorder),
+          const MaestroSectionBar(title: Text('Delivery')),
+          const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    key: const Key('delivery-status'),
-                    state.loading
-                        ? 'Loading delivery evidence'
-                        : _status(record),
+            padding: const EdgeInsets.symmetric(
+              horizontal: BifrostSpace.s16,
+              vertical: BifrostSpace.s8,
+            ),
+            child: MaestroFeedback(
+              tone: _tone(record, state.failure),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      key: const Key('delivery-status'),
+                      state.loading
+                          ? 'Loading delivery evidence'
+                          : _status(record),
+                    ),
                   ),
-                ),
-                if (record?.pullRequestUrl case final url?)
-                  SelectableText(url, key: const Key('delivery-pr-url')),
-                if (record?.reviewOutcome case final review?)
-                  Text(
-                    key: const Key('delivery-review'),
-                    'Review: ${record?.reviewerIdentity ?? 'Unavailable'} · ${review.name}',
-                  ),
-                if (record?.mergeCommit case final commit?)
-                  Text(
-                    key: const Key('delivery-merge-commit'),
-                    'Merge commit: $commit',
-                  ),
-                if (_guidance(record, state.failure) case final guidance?)
-                  Text(key: const Key('delivery-guidance'), guidance),
-              ],
+                  if (record?.pullRequestUrl case final url?)
+                    SelectableText(url, key: const Key('delivery-pr-url')),
+                  if (record?.reviewOutcome case final review?)
+                    Text(
+                      key: const Key('delivery-review'),
+                      'Review: ${record?.reviewerIdentity ?? 'Unavailable'} · ${review.name}',
+                    ),
+                  if (record?.mergeCommit case final commit?)
+                    Text.rich(
+                      key: const Key('delivery-merge-commit'),
+                      TextSpan(
+                        text: 'Merge commit: ',
+                        children: <InlineSpan>[
+                          TextSpan(text: commit, style: maestroMono(context)),
+                        ],
+                      ),
+                    ),
+                  if (_guidance(record, state.failure) case final guidance?)
+                    Text(key: const Key('delivery-guidance'), guidance),
+                ],
+              ),
             ),
           ),
         ],
@@ -117,6 +120,13 @@ String _status(DeliveryRecord? record) {
     return 'Review requested changes; returned to execution.';
   }
   return 'Autonomous delivery needs attention.';
+}
+
+/// The tone of what [_status] says, or of the evidence that did not load.
+BifrostTone _tone(DeliveryRecord? record, DeliveryFailure? failure) {
+  if (failure != null) return BifrostTone.error;
+  if (record == null) return BifrostTone.neutral;
+  return record.completedAt != null ? BifrostTone.success : BifrostTone.warning;
 }
 
 String? _guidance(DeliveryRecord? record, DeliveryFailure? failure) =>
