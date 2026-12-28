@@ -1001,6 +1001,30 @@ void main() {
           expect(find.byKey(const Key('terminal-failure')), findsOneWidget);
           expect(find.byType(TerminalView), findsOneWidget);
           reached('a failed close');
+          // Its last words can be read: the remediation's start and its end
+          // can each be scrolled into the message's room, inside the dock.
+          // At twice the size it is taller than that room in the test font.
+          final message = find.byKey(const Key('terminal-failure'));
+          final remediation = find
+              .descendant(of: message, matching: find.byType(Text))
+              .last;
+          final room = tester
+              .getRect(message)
+              .intersect(
+                tester.getRect(find.byKey(const Key('terminal-dock'))),
+              );
+          await tester.drag(message, const Offset(0, -600));
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(remediation).bottom,
+            inInclusiveRange(room.top, room.bottom),
+          );
+          await tester.ensureVisible(remediation);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(remediation).top,
+            inInclusiveRange(room.top, room.bottom),
+          );
 
           await fixture.manager.create(fixture.target);
           await tester.pumpAndSettle();
