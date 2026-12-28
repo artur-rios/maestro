@@ -239,7 +239,12 @@ void main() {
   testWidgets('GivenDiagnostics_WhenListed_ThenTheirLinesAreMonoInAPane', (
     tester,
   ) async {
-    final database = await _open(tester, seed: _seedDiagnostics);
+    // In the light theme a pane has the page's own colour.
+    final database = await _open(
+      tester,
+      seed: _seedDiagnostics,
+      theme: maestroTheme(Brightness.dark),
+    );
     addTearDown(database.close);
 
     expect(find.byKey(const Key('diagnostics-section')), findsOneWidget);
@@ -250,10 +255,12 @@ void main() {
     );
     expect(line, findsOneWidget);
     expect(tester.widget<SelectableText>(line).style?.fontFamily, _mono);
-    expect(
-      find.ancestor(of: line, matching: find.byType(DecoratedBox)),
-      findsWidgets,
+    final pane = tester.widget<DecoratedBox>(
+      find.ancestor(of: line, matching: find.byType(DecoratedBox)).first,
     );
+    final decoration = pane.decoration as BoxDecoration;
+    expect(decoration.color, BifrostColors.of(tester.element(line)).surface);
+    expect(decoration.borderRadius, BorderRadius.circular(BifrostRadius.field));
   });
 
   testWidgets(

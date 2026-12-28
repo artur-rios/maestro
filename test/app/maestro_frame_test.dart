@@ -267,6 +267,84 @@ void main() {
     );
   }
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenASectionBarInThe${brightness.name}Theme_WhenItsPrimaryActionHasTheFocus_ThenItsRingIsDrawnWholeOutsideTheBar',
+      (tester) async {
+        final strategy = FocusManager.instance.highlightStrategy;
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy = strategy);
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        const picture = Key('picture');
+        await tester.pumpWidget(
+          _host(
+            RepaintBoundary(
+              key: picture,
+              child: Padding(
+                padding: const EdgeInsets.all(BifrostSpace.s16),
+                child: MaestroSectionBar(
+                  title: const Text('title'),
+                  actions: <Widget>[
+                    FilledButton(
+                      focusNode: focus,
+                      onPressed: () {},
+                      child: const Text('Save it'),
+                    ),
+                    const SizedBox(width: BifrostSpace.s8),
+                  ],
+                ),
+              ),
+            ),
+            brightness: brightness,
+          ),
+        );
+        final accent = BifrostColors.of(
+          tester.element(find.byType(MaestroSectionBar)),
+        ).accent;
+        final pill = tester
+            .getRect(find.byType(FilledButton))
+            .shift(-tester.getTopLeft(find.byKey(picture)));
+        // The ring lies from 2 to 4 outside the pill, which fills the bar.
+        final ring = <Offset>[
+          Offset(pill.center.dx, pill.top - 3),
+          Offset(pill.center.dx, pill.bottom + 2),
+          Offset(pill.left - 3, pill.center.dy),
+          Offset(pill.right + 2, pill.center.dy),
+        ];
+        Future<List<Color>> drawn() async {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(picture),
+          );
+          return (await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            final bytes = (await image.toByteData())!;
+            final width = image.width;
+            image.dispose();
+            return <Color>[
+              for (final point in ring)
+                () {
+                  final at = (point.dy.floor() * width + point.dx.floor()) * 4;
+                  return Color.fromARGB(
+                    bytes.getUint8(at + 3),
+                    bytes.getUint8(at),
+                    bytes.getUint8(at + 1),
+                    bytes.getUint8(at + 2),
+                  );
+                }(),
+            ];
+          }))!;
+        }
+
+        expect(await drawn(), everyElement(isNot(accent)));
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        expect(await drawn(), everyElement(accent));
+      },
+    );
+  }
+
   testWidgets(
     'GivenCompactRows_WhenDrawn_ThenOneLineIsThirtySixAndTheThemesColoursStay',
     (tester) async {
