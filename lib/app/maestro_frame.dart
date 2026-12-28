@@ -73,6 +73,17 @@ final class MaestroStrip extends StatelessWidget {
       maximum: Size(double.infinity, height),
       padding: const EdgeInsets.symmetric(horizontal: BifrostSpace.s12),
     );
+    // A primary action keeps its own pill and its ring outside it: inside, the
+    // ring would be the accent on the accent. The room the theme leaves above
+    // and below a label would cut the line across in a strip.
+    final filled = FilledButtonTheme.of(context).style?.copyWith(
+      minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
+      maximumSize: WidgetStatePropertyAll<Size>(Size(double.infinity, height)),
+      padding: const WidgetStatePropertyAll<EdgeInsets>(
+        EdgeInsets.symmetric(horizontal: BifrostSpace.s20),
+      ),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     return SizedBox(
       height: height,
       child: MediaQuery.withClampedTextScaling(
@@ -94,7 +105,10 @@ final class MaestroStrip extends StatelessWidget {
                 iconSize: _stripIconSize,
                 iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              child: _FrameThemesScope(outside: context, child: child),
+              child: FilledButtonTheme(
+                data: FilledButtonThemeData(style: filled),
+                child: _FrameThemesScope(outside: context, child: child),
+              ),
             ),
           ),
         ),
@@ -113,7 +127,7 @@ final class MaestroSectionBar extends StatelessWidget {
 
   final Widget title;
 
-  /// [MaestroStripButton]s, usually.
+  /// [MaestroStripButton]s, usually, and a primary action.
   final List<Widget> actions;
 
   @override

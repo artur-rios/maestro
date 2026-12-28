@@ -200,6 +200,73 @@ void main() {
     );
   }
 
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesItsSize_WhenAPrimaryActionIsInAStrip_ThenItIsThirtySixHighWithItsLineWholeAndItsLookTheThemes',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const inside = Key('inside');
+        const outside = Key('outside');
+        await tester.pumpWidget(
+          _host(
+            Column(
+              children: <Widget>[
+                MaestroStrip(
+                  child: Row(
+                    children: <Widget>[
+                      FilledButton(
+                        key: inside,
+                        onPressed: () {},
+                        child: const Text('Save it'),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  key: outside,
+                  onPressed: () {},
+                  child: const Text('Save it'),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.getSize(find.byKey(inside)).height, 36);
+        final label = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byKey(inside),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          label.textSize.height,
+          lessThanOrEqualTo(label.size.height),
+          reason: 'its line is not cut across',
+        );
+        ButtonStyle themeOf(Key key) =>
+            FilledButtonTheme.of(tester.element(find.byKey(key))).style!;
+        for (final states in <Set<WidgetState>>[
+          {},
+          {WidgetState.disabled},
+          {WidgetState.focused},
+        ]) {
+          expect(
+            themeOf(inside).shape!.resolve(states),
+            themeOf(outside).shape!.resolve(states),
+            reason: 'the pill and its ring, $states',
+          );
+          expect(
+            themeOf(inside).backgroundColor!.resolve(states),
+            themeOf(outside).backgroundColor!.resolve(states),
+            reason: 'the fill, $states',
+          );
+        }
+      },
+    );
+  }
+
   testWidgets(
     'GivenCompactRows_WhenDrawn_ThenOneLineIsThirtySixAndTheThemesColoursStay',
     (tester) async {

@@ -89,13 +89,14 @@ void main() {
           "the frame's measures: the strips' buttons at an explicit 36 px, "
           'in the field radius, with the focus ring inside them '
           '(IconButtonTheme, TextButtonTheme and the one ButtonStyle), the '
+          "strips' primary action at the same 36 px (FilledButtonTheme), the "
           "size and colour of their menus' buttons (PopupMenuTheme), the "
           "navigator's compact rows (ListTileTheme) and the dialogs' "
           '440 px cap (DialogTheme, Decision 8), given once here',
       writtenBy: null,
       may: {
-        'a component theme overridden for a subtree': 5,
-        'a ThemeData built by hand': 2,
+        'a component theme overridden for a subtree': 6,
+        'a ThemeData built by hand': 3,
         'a ButtonStyle built by hand': 1,
       },
     ),
