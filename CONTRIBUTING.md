@@ -61,6 +61,7 @@ Before drawing something by hand, look for it here, in `lib/app/`:
 | `maestro_feedback.dart` | `MaestroFeedback`: a message told by an icon and words. `MaestroMessageBox`: the same in a box, for a message that stands on its own |
 | `maestro_empty_note.dart` | `MaestroEmptyNote`: an empty state that is one sentence |
 | `maestro_menu_button_face.dart` | `MaestroMenuButtonFace`: the face of a labelled button that opens a menu |
+| `maestro_form_spacing.dart` | `MaestroFormSpacing`: the vertical gaps of a form, between its fields, its actions and its messages |
 | `maestro_mark.dart` | `MaestroMark`: the application's mark, in the title bar and on the sign-in page |
 
 A state is never told by colour alone: give it a `MaestroFeedback`, or an icon beside its words. A look problem that
@@ -89,12 +90,14 @@ smallest window), 1280 × 800 and 1920 × 1080:
 
 ```bash
 flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after
-flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after --plain-name workbench-project
+flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after --plain-name workbench-project_
 ```
 
-The second command draws one state. The pictures land in `build/screenshots/<SHOTS>/`, which Git ignores, as
-`<state>_<light|dark>_<width>.png`, and `faults.txt` beside them counts the layout overflows and errors met while
-drawing. Use another `SHOTS` name for each side of a before-and-after comparison. They are for looking at, not
+The second command draws one state, in its six pictures. `--plain-name` matches any part of a name, so keep the `_`
+after the state: without it, `workbench-project` would draw `workbench-projects` too. The pictures land in
+`build/screenshots/<SHOTS>/`, which Git ignores, as `<state>_<light|dark>_<width>.png`, and `faults.txt` beside them
+counts the layout overflows and errors met while drawing. The harness runs wherever `flutter test` does, with the same
+prerequisites. Use another `SHOTS` name for each side of a before-and-after comparison. They are for looking at, not
 goldens: nothing compares them, and neither `flutter test` nor CI runs the harness. A new screen or state gets an entry
 in `screens.dart`. The format gate does not cover `tool/`, so run `dart format tool` yourself.
 
@@ -106,7 +109,8 @@ Bifrost is pinned to a release tag, the `ref` under `bifrost_ui` in `pubspec.yam
 before and after: a new Bifrost can change the look without failing a test.
 
 The icons are copies of the files Bifrost renders into `logos/maestro/dist/`, pinned by
-`test_support/icon_fingerprints.dart`. Which file goes where, and how to refresh them, is under *Application icon* in
+`test_support/icon_fingerprints.dart`. That folder came after Bifrost's 0.3.0 release: it is on Bifrost's `develop`,
+not in the tag `0.3.0`. Which file goes where, and how to refresh them, is under *Application icon* in
 [Releases and Signing](docs/development/releases-and-signing.md#application-icon).
 
 ## Developing Google sign-in

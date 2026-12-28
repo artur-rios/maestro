@@ -10,10 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Maestro has a new look, in light and dark, on Bifrost, the design system it shares with its sibling applications: its
-  colours, its typefaces (Geist, and JetBrains Mono for paths, branches, ids and logs), and larger buttons and fields.
-  What each screen does, says and asks has not changed.
+  colours, its typefaces (Geist, and JetBrains Mono for paths, branches, ids and logs), and larger buttons. What each
+  screen does, says and asks has not changed.
 - The navigator, the workspace and the inspector are separate panes with a gap between them. The status strip at the
   bottom is plain, with muted text, instead of filled with the accent colour.
+- With large text, the words in the title bar, the toolbars and the status strip, whose heights are fixed, stop growing
+  when a line fills the bar: at about 1.6 times their normal size, and 1.8 in the status strip. Before, they kept
+  growing and could outgrow the bar.
 - The terminal and a run's output stay dark in both themes, and the terminal has a palette of its own, chosen to be
   legible on its background.
 - Messages and states (an error, a warning, a saved change, a run's status, a health check) are told by an icon and
