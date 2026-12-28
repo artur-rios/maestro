@@ -488,6 +488,7 @@ final class _Editor extends ConsumerWidget {
                           ),
                         ),
                       ),
+                    const SizedBox(height: BifrostSpace.s12),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: PopupMenuButton<WorkflowStepKind>(
