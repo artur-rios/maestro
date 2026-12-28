@@ -48,7 +48,8 @@ final Map<ThemeData, ThemeData> _themes = Map<ThemeData, ThemeData>.identity();
 
 /// The tokens filled from Bifrost's colours [c] of the same brightness: the
 /// title bar and the status strip on the ground, the three panes in the
-/// panel's colour. The terminal and the run output are dark in both
+/// panel's colour, which is also the hover on the ground: Bifrost's own
+/// `hover` is a step off a panel, and hardly shows there. The terminal and the run output are dark in both
 /// brightnesses (Decision 6 of the Bifrost redesign): Bifrost's dark
 /// background, and the run output's three colours, which are Maestro's own
 /// and the same in both.
@@ -62,7 +63,7 @@ MaestroThemeTokens _tokens(BifrostColors c) => MaestroThemeTokens(
   terminalError: _terminalError,
   terminalAccent: _terminalAccent,
   statusBarSurface: c.ground,
-  hoverSurface: c.hover,
+  hoverSurface: c.background,
   subtleBorder: c.border,
   focus: c.accent,
   success: c.success,

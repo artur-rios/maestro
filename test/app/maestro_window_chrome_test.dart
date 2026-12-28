@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/maestro_window_chrome.dart';
 import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../test_support/contrast.dart';
 
 void main() {
   testWidgets('GivenWindowChrome_WhenControlsUsed_ThenPortReceivesCommands', (
@@ -252,10 +256,172 @@ void main() {
       }
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenAWindowControlIsHovered_ThenItsIconAndItsHoverAreSeen',
+      (tester) async {
+        await tester.pumpWidget(_plainChrome(brightness: brightness));
+        final tokens = MaestroThemeTokens.of(
+          tester.element(find.byType(MaestroWindowChrome)),
+        );
+
+        for (final icon in <IconData>[
+          Icons.minimize,
+          Icons.crop_square,
+          Icons.close,
+        ]) {
+          final (:foreground, :overlay) = _coloursOf(tester, icon);
+
+          expect(
+            contrastRatio(foreground, overlay),
+            greaterThanOrEqualTo(iconContrast),
+            reason: '$icon on its hover',
+          );
+          expect(
+            contrastRatio(overlay, tokens.titleBarSurface),
+            greaterThanOrEqualTo(1.1),
+            reason: '$icon: the hover on the title bar',
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenTheChromeIsDrawn_ThenTheTitleBarSitsOnTheGroundInTheTitleStyle',
+      (tester) async {
+        await tester.pumpWidget(_plainChrome(brightness: brightness));
+        final bar = find.byKey(const Key('maestro-title-bar'));
+        final context = tester.element(find.byType(MaestroWindowChrome));
+        final material = tester.widget<Material>(
+          find.descendant(of: bar, matching: find.byType(Material)).first,
+        );
+
+        expect(material.color, BifrostColors.of(context).ground);
+        expect(material.shape, isNull, reason: 'no line under a flat strip');
+        expect(
+          tester.widget<Text>(find.text('Maestro')).style,
+          Theme.of(context).textTheme.titleMedium,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAWindowControl_WhenItHasTheKeyboardsFocus_ThenARingIsDrawnInsideIt',
+    (tester) async {
+      await tester.pumpWidget(_plainChrome());
+      final context = tester.element(find.byType(MaestroWindowChrome));
+      for (final icon in <IconData>[Icons.minimize, Icons.close]) {
+        final side = tester
+            .widget<IconButton>(find.widgetWithIcon(IconButton, icon))
+            .style
+            ?.side;
+
+        expect(side?.resolve(const <WidgetState>{}), isNull);
+        final ring = side?.resolve(const {WidgetState.focused});
+        expect(ring?.color, BifrostColors.of(context).accent);
+        expect(ring?.width, BifrostSizes.focusRing);
+        expect(ring?.strokeAlign, BorderSide.strokeAlignInside);
+      }
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesItsSize_WhenTheTitleBarIsDrawn_ThenItsWordsAndButtonsFitTheStrip',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          _plainChrome(
+            title: 'Maestro — ${'a long project name ' * 8}',
+            actions: <Widget>[
+              PopupMenuButton<int>(
+                icon: const Icon(Icons.settings),
+                itemBuilder: (_) => const [],
+              ),
+              TextButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.logout),
+                label: const Text('Sign out'),
+              ),
+            ],
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        final bar = tester.getRect(find.byKey(const Key('maestro-title-bar')));
+        expect(bar.height, 36);
+        for (final words in <Finder>[
+          find.textContaining('Maestro — '),
+          find.text('Sign out'),
+        ]) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: words, matching: find.byType(RichText)),
+          );
+          expect(
+            paragraph.textSize.height,
+            lessThanOrEqualTo(paragraph.size.height),
+            reason: 'no line is cut across',
+          );
+          expect(tester.getRect(words).top, greaterThanOrEqualTo(bar.top));
+          expect(tester.getRect(words).bottom, lessThanOrEqualTo(bar.bottom));
+        }
+        for (final button in <Finder>[
+          find.widgetWithIcon(IconButton, Icons.settings),
+          find.widgetWithIcon(IconButton, Icons.close),
+        ]) {
+          expect(tester.getSize(button), const Size.square(36));
+          expect(button.hitTestable(), findsOneWidget);
+        }
+        expect(tester.getSize(find.byType(TextButton)).height, 36);
+        expect(
+          tester.getSize(find.byIcon(Icons.settings)),
+          tester.getSize(find.byIcon(Icons.logout)),
+          reason: 'the menu\'s icon and the button\'s are one size',
+        );
+      },
+    );
+  }
 }
 
 Widget _host(Widget child) =>
     MaterialApp(theme: maestroTheme(Brightness.light), home: child);
+
+Widget _plainChrome({
+  Brightness brightness = Brightness.light,
+  String title = 'Maestro',
+  List<Widget> actions = const <Widget>[],
+}) => MaterialApp(
+  theme: maestroTheme(brightness),
+  home: MaestroWindowChrome(
+    window: const NoopDesktopWindowPort(),
+    title: title,
+    actions: actions,
+    child: const SizedBox(),
+  ),
+);
+
+/// The colours of the window control showing [icon] under the pointer: its
+/// icon's, by its own style or the plain icon button's, and its hover's.
+({Color foreground, Color overlay}) _coloursOf(
+  WidgetTester tester,
+  IconData icon,
+) {
+  const hovered = <WidgetState>{WidgetState.hovered};
+  final button = find.widgetWithIcon(IconButton, icon);
+  final style = tester.widget<IconButton>(button).style!;
+  return (
+    foreground:
+        style.foregroundColor?.resolve(hovered) ??
+        Theme.of(tester.element(button)).colorScheme.onSurfaceVariant,
+    overlay: style.overlayColor!.resolve(hovered)!,
+  );
+}
 
 final class FakeDesktopWindowPort implements DesktopWindowPort {
   FakeDesktopWindowPort({this.maximized = false, this.toggleGate});

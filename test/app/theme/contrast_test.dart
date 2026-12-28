@@ -151,7 +151,7 @@ final List<_Pair> _pairs = [
     name: 'onError on destructive',
     where:
         "the label of the permanent-delete confirmation's filled button "
-        '(Decision 11)',
+        '(Decision 11), and the close control\'s icon on its hover',
     foreground: (theme) => theme.colorScheme.onError,
     background: (theme) => _tokens(theme).destructive,
     minimum: textContrast,
@@ -195,15 +195,6 @@ final List<_Pair> _pairs = [
     background: (theme) => _tokens(theme).hoverSurface,
     minimum: iconContrast,
   ),
-  (
-    name: 'onSurfaceVariant on destructive',
-    where:
-        "the close icon on its hover, the window control's destructive "
-        'overlay',
-    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
-    background: (theme) => _tokens(theme).destructive,
-    minimum: iconContrast,
-  ),
 ];
 
 /// The pairs that fall under AA today in at least one theme, each with the
@@ -219,12 +210,6 @@ const Map<String, ({int task, String why})> _pending = {
   'onSurfaceVariant on terminalSurface': (
     task: 4,
     why: "the light theme's muted text and icons on the dark dock",
-  ),
-  'onSurfaceVariant on destructive': (
-    task: 3,
-    why:
-        "the close control's icon keeps the plain icon colour on its "
-        'destructive hover; it takes onError there',
   ),
 };
 

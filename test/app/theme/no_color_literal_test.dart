@@ -77,11 +77,6 @@ void main() {
   /// that goes down fails until it is lowered here, and a file that no
   /// longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    'lib/app/maestro_window_chrome.dart': (
-      task: 3,
-      what: "the window controls' transparent overlay",
-      counts: {'a colour literal': 1},
-    ),
     'lib/app/workbench_inspector.dart': (
       task: 3,
       what: "the inspector's transparent Material",

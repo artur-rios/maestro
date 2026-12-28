@@ -123,11 +123,6 @@ void main() {
   /// here, and a file that no longer breaks the rule until it is taken off.
   const pending = <String, ({int task, String what, Map<String, int> counts})>{
     // Task 3: the frame.
-    'lib/app/maestro_window_chrome.dart': (
-      task: 3,
-      what: "the window controls' ButtonStyle",
-      counts: {'a ButtonStyle built by hand': 1},
-    ),
     'lib/app/workbench_inspector.dart': (
       task: 3,
       what: "the values' font weight",
