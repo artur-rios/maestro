@@ -9,7 +9,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Maestro has a new look, in light and dark, on Bifrost, the design system it shares with its sibling applications: its
+  colours, its typefaces (Geist, and JetBrains Mono for paths, branches, ids and logs), and larger buttons and fields.
+  What each screen does, says and asks has not changed.
+- The navigator, the workspace and the inspector are separate panes with a gap between them. The status strip at the
+  bottom is plain, with muted text, instead of filled with the accent colour.
+- The terminal and a run's output stay dark in both themes, and the terminal has a palette of its own, chosen to be
+  legible on its background.
+- Messages and states (an error, a warning, a saved change, a run's status, a health check) are told by an icon and
+  words, not by colour alone.
+- A new application icon on Windows and Linux. The same mark stands in the title bar and on the sign-in page.
 - Maestro is built with Flutter 3.50.1 (Dart 3.14.0), from 3.50.0.
+
+### Fixed
+
+- In the light theme, several texts were dark on a dark or crimson background and could hardly be read:
+  - the terminal's toolbar: its unselected tabs, the number of terminals and its buttons;
+  - error messages at sign-in, on a project, in the workflow editor and in the terminal;
+  - an interrupted run's recovery choices, in the form that starts a run;
+  - the notice that the appearance preference could not be saved.
+- The minimise, maximise and close buttons show when they have the keyboard's focus.
+- In the smallest window, the sign-in page's progress indicator was cut off at the bottom edge. It now stays in view.
+- In the smallest window with the terminal open, the message shown after saving a workflow no longer runs over the edge
+  of the editor. It scrolls in the little room there is, and shows whole in a taller window or with the terminal closed.
+- With large text, a long workflow or model name no longer runs past the edge of the form that starts a run, the
+  workflow editor or a run's steps. It wraps, or ends in an ellipsis.
 
 ## [0.1.1] - 2026-11-14
 
