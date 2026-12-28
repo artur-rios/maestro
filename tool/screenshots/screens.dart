@@ -814,7 +814,7 @@ final class _Picker implements ProjectFolderPicker {
   const _Picker();
 
   @override
-  Future<String?> chooseFolder() async => null;
+  Future<String?> chooseFolder() async => '/home/owner/projects/chosen';
 }
 
 final class _ActiveRuns implements ActiveProjectRunReader {
@@ -1835,6 +1835,20 @@ final List<Screen> screens = <Screen>[
       Key('project-lifecycle-feedback'),
       'Project metadata restored',
     ],
+  ),
+  Screen(
+    'workbench-registration-refused',
+    open: (tester, mode) async {
+      final world = await _workbench(tester, mode);
+      await _tap(tester, find.byTooltip('Register project'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Project name'),
+        _maestro.name,
+      );
+      await _tap(tester, find.text('Choose folder and register'));
+      return world;
+    },
+    expects: const <Object>[Key('project-error-feedback')],
   ),
   Screen(
     'workbench-lifecycle-error',
