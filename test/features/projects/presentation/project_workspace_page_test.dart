@@ -47,6 +47,7 @@ import 'package:maestro/features/terminal/presentation/workbench_terminal_dock.d
 import 'package:maestro/features/terminal/presentation/workbench_terminal_manager.dart';
 import 'package:maestro/features/workflows/application/workflow_design_service.dart';
 import 'package:maestro/features/workflows/domain/workflow_models.dart';
+import 'package:maestro/features/workflows/presentation/workflow_controller.dart';
 import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
@@ -1471,6 +1472,109 @@ void main() {
           find.byKey(const Key('workflow-success-feedback')),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  // What a save's message showed over the terminal before the redesign of its
+  // page is the least it may show: the first message's line began 16 under the
+  // bar, the second's 32 under the end of the first's.
+  for (final (size, refused, whole) in <(Size, bool, bool)>[
+    (const Size(900, 640), false, false),
+    (const Size(900, 663), false, true),
+    (const Size(900, 690), false, true),
+    (const Size(900, 640), true, false),
+    (const Size(900, 685), true, false),
+    (const Size(900, 723), true, false),
+    (const Size(1280, 720), true, false),
+    (const Size(1280, 800), true, true),
+  ]) {
+    testWidgets(
+      'GivenA${size.width.toInt()}By${size.height.toInt()}Window_WhenASaveIs${refused ? 'Refused' : 'Made'}OverTheTerminal_ThenItsMessageShowsAtLeastAsMuchAsBeforeTheRedesign',
+      (tester) async {
+        _useWindow(tester, size);
+        final workflows = _WorkflowRepository()
+          ..definitions.add(_workflowDefinition(projectIds: const []));
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            repository: _Repository()..records.add(_record()),
+            workflowService: _workflowService(workflows),
+            terminalBuilder: _WorkbenchTerminalProbe().build,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _toggleTerminalShortcut(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Automations'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('workflow-workflow-id')));
+        await tester.pumpAndSettle();
+        final page = find.byKey(const Key('workflow-editor-section'));
+        if (refused) {
+          ProviderScope.containerOf(tester.element(page))
+              .read(workflowControllerProvider.notifier)
+              .setName('');
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Save workflow'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final box = find.byKey(
+          Key(
+            refused ? 'workflow-error-feedback' : 'workflow-success-feedback',
+          ),
+        );
+        final viewport = tester.getRect(
+          find
+              .ancestor(of: box, matching: find.byType(SingleChildScrollView))
+              .first,
+        );
+        double shown(Finder part) {
+          final seen = tester.getRect(part).intersect(viewport);
+          return math.max(0, seen.height);
+        }
+
+        expect(shown(box), greaterThan(0), reason: 'never a blank strip');
+        final room =
+            tester.getRect(page).bottom -
+            tester
+                .getRect(find.widgetWithText(FilledButton, 'Save workflow'))
+                .bottom -
+            1;
+        final first = find.descendant(
+          of: box,
+          matching: find.textContaining(
+            refused ? 'Correct the highlighted fields' : 'Workflow saved.',
+          ),
+        );
+        final firstHeight = tester.getSize(first).height;
+        expect(
+          shown(first),
+          greaterThanOrEqualTo((room - 16).clamp(0, firstHeight)),
+          reason: "the first message's text, with $room under the bar",
+        );
+        if (whole) expect(shown(first), firstHeight);
+        if (!refused) return;
+
+        final second = find.text('The workflow has invalid required values.');
+        final secondHeight = tester.getSize(second).height;
+        expect(
+          shown(second),
+          greaterThanOrEqualTo(
+            (room - 16 - firstHeight - 16).clamp(0, secondHeight),
+          ),
+          reason: "the second message's text, with $room under the bar",
+        );
+        if (whole) expect(shown(second), secondHeight);
+        if (shown(second) > 0) expect(shown(first), firstHeight);
+
+        // What does not fit is reached by scrolling.
+        await tester.ensureVisible(second);
+        await tester.pumpAndSettle();
+        expect(shown(second), greaterThan(0));
         expect(tester.takeException(), isNull);
       },
     );

@@ -53,16 +53,19 @@ final class MaestroFeedback extends StatelessWidget {
 }
 
 /// A [MaestroFeedback] in a box with an even edge in its [tone], for a message
-/// that stands on its own over what it is about. [boxKey] is the box's.
+/// that stands on its own over what it is about. [boxKey] is the box's; [tight]
+/// takes some of its padding away, where the room for it is short.
 final class MaestroMessageBox extends StatelessWidget {
   const MaestroMessageBox({
     required this.tone,
     required this.child,
     this.boxKey,
+    this.tight = false,
     super.key,
   });
 
   final Key? boxKey;
+  final bool tight;
   final BifrostTone tone;
   final Widget child;
 
@@ -79,7 +82,7 @@ final class MaestroMessageBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(BifrostRadius.field),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(BifrostSpace.s12),
+        padding: EdgeInsets.all(tight ? BifrostSpace.s8 : BifrostSpace.s12),
         child: MaestroFeedback(tone: tone, child: child),
       ),
     );

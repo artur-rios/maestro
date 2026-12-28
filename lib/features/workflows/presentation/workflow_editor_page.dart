@@ -342,12 +342,6 @@ final class _Editor extends ConsumerWidget {
           (first, second) =>
               first.name.toLowerCase().compareTo(second.name.toLowerCase()),
         );
-    final messages = <Widget>[
-      if (state.feedback case final feedback?)
-        _WorkflowMessage(feedback: feedback),
-      if (state.workflowError case final error?)
-        MaestroMessageBox(tone: BifrostTone.error, child: Text(error)),
-    ];
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,30 +359,15 @@ final class _Editor extends ConsumerWidget {
             ],
           ),
           const Divider(height: 1),
-          // The messages stay in view over the form. The terminal can leave
-          // the page less room than they need: they then scroll, in half of
-          // what is under the bar.
-          if (messages.isNotEmpty)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: math.max(
-                  0,
-                  (constraints.maxHeight -
-                          MaestroThemeTokens.of(context).toolbarHeight -
-                          1) /
-                      2,
-                ),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: BifrostSpace.s16,
-                  vertical: BifrostSpace.s8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: BifrostSpace.s8,
-                  children: messages,
-                ),
+          if (state.feedback != null || state.workflowError != null)
+            _WorkflowMessages(
+              feedback: state.feedback,
+              error: state.workflowError,
+              room: math.max(
+                0,
+                constraints.maxHeight -
+                    MaestroThemeTokens.of(context).toolbarHeight -
+                    1,
               ),
             ),
           Expanded(
@@ -878,9 +857,59 @@ String _agentKindLabel(AgentCliKind kind) => switch (kind) {
   AgentCliKind.openCode => 'OpenCode',
 };
 
+/// What a save came to, in view over the form.
+///
+/// The messages take the height they need of the [room] under the bar, before
+/// the form does: the terminal can leave the page less than they need, and
+/// they then scroll. In a short room they stand closer, so that none of it goes
+/// to the space around them while their text is cut.
+final class _WorkflowMessages extends StatelessWidget {
+  const _WorkflowMessages({
+    required this.feedback,
+    required this.error,
+    required this.room,
+  });
+
+  /// Under this, at the text's own size, two messages leave the form next to nothing.
+  static const double _shortRoom = 200;
+
+  final WorkflowFeedback? feedback;
+  final String? error;
+  final double room;
+
+  @override
+  Widget build(BuildContext context) {
+    final tight = room < MediaQuery.textScalerOf(context).scale(_shortRoom);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: BifrostSpace.s16,
+          vertical: tight ? 0 : BifrostSpace.s8,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: tight ? BifrostSpace.s4 : BifrostSpace.s8,
+          children: <Widget>[
+            if (feedback case final feedback?)
+              _WorkflowMessage(feedback: feedback, tight: tight),
+            if (error case final error?)
+              MaestroMessageBox(
+                tone: BifrostTone.error,
+                tight: tight,
+                child: Text(error),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 final class _WorkflowMessage extends StatelessWidget {
-  const _WorkflowMessage({required this.feedback});
+  const _WorkflowMessage({required this.feedback, required this.tight});
   final WorkflowFeedback feedback;
+  final bool tight;
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
@@ -894,6 +923,7 @@ final class _WorkflowMessage extends StatelessWidget {
               ? 'workflow-success-feedback'
               : 'workflow-error-feedback',
         ),
+        tight: tight,
         tone: feedback.isSuccess ? BifrostTone.success : BifrostTone.error,
         child: Text([feedback.message, ?feedback.remediation].join(' ')),
       ),
