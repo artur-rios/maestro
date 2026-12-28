@@ -35,7 +35,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   static const double _navigatorWidth = 280;
   static const double _inspectorWidth = 320;
   static const double _controlHeight = 36;
-  static const double _smallRadius = 4;
 
   double get titleBarHeight => _titleBarHeight;
   double get toolbarHeight => _toolbarHeight;
@@ -43,10 +42,6 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   double get navigatorWidth => _navigatorWidth;
   double get inspectorWidth => _inspectorWidth;
   double get controlHeight => _controlHeight;
-
-  /// The corner of the message boxes the later tasks of the redesign
-  /// replace with `MaestroFeedback`; it goes with the last of them.
-  double get smallRadius => _smallRadius;
 
   final Color titleBarSurface;
   final Color navigatorSurface;

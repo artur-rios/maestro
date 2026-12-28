@@ -1,8 +1,15 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_empty_note.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_menu_button_face.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
 import 'package:maestro/features/projects/domain/project_models.dart';
 import 'package:maestro/features/workflows/application/agent_configuration_service.dart';
@@ -582,6 +589,286 @@ void main() {
       expect(repository.saveCalls, 0);
     },
   );
+
+  for (final (width, wide) in <(double, bool)>[(1200, true), (596, false)]) {
+    testWidgets(
+      'GivenAWorkspace${width.toInt()}PixelsWide_WhenTheEditorIsDrawn_ThenTheListAndTheFormAreTwoPanesUnderBarsOf36Pixels',
+      (tester) async {
+        _surface(tester, Size(width, 900));
+        await tester.pumpWidget(_app(theme: maestroTheme(Brightness.light)));
+        await tester.pumpAndSettle();
+
+        final section = tester.getRect(
+          find.byKey(const Key('workflow-editor-section')),
+        );
+        final bars = find.byType(MaestroSectionBar);
+        expect(bars, findsNWidgets(2));
+        final list = tester.getRect(
+          find.ancestor(of: find.text('Workflows'), matching: bars),
+        );
+        final form = tester.getRect(
+          find.ancestor(of: find.text('Create workflow'), matching: bars),
+        );
+        expect(list.height, 36);
+        expect(form.height, 36);
+        expect(list.topLeft, section.topLeft);
+        expect(form.right, section.right);
+        if (wide) {
+          expect(list.width, 260);
+          expect(form.left, 261, reason: 'a hairline is between the panes');
+          expect(form.top, section.top);
+        } else {
+          expect(list.width, width);
+          expect(form.left, 0);
+          expect(form.top, 191, reason: 'a hairline is between the panes');
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesItsSize_WhenTheFormsBarIsDrawn_ThenSaveIsTheThemesFilledButtonAndItsLabelIsWhole',
+      (tester) async {
+        _surface(tester, const Size(596, 900), textScale: scale);
+        await tester.pumpWidget(_app(theme: maestroTheme(Brightness.light)));
+        await tester.pumpAndSettle();
+
+        final save = find.widgetWithText(FilledButton, 'Save workflow');
+        expect(tester.widget<FilledButton>(save).style, isNull);
+        expect(tester.getSize(save).height, 36);
+        final label = tester.renderObject<RenderParagraph>(
+          find.descendant(of: save, matching: find.byType(RichText)),
+        );
+        expect(
+          label.textSize.height,
+          lessThanOrEqualTo(label.size.height),
+          reason: 'no line is cut across',
+        );
+        final section = find.byKey(const Key('workflow-editor-section'));
+        expect(tester.getRect(save).right, tester.getRect(section).right - 8);
+      },
+    );
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenASaveInThe${brightness.name}Theme_WhenItSucceedsAndThenFails_ThenEachMessageIsAnEvenBoxWithItsTonesIcon',
+      (tester) async {
+        _surface(tester, const Size(1200, 1400));
+        final theme = maestroTheme(brightness);
+        final repository = _Repository()..definitions.add(_definition());
+        await tester.pumpWidget(_app(repository: repository, theme: theme));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('workflow-workflow-id')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save workflow'));
+        await tester.pumpAndSettle();
+
+        final success = find.byKey(const Key('workflow-success-feedback'));
+        _expectMessageBox(tester, success, BifrostTone.success, theme);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('step-name-plan')),
+          '',
+        );
+        await tester.tap(find.text('Save workflow'));
+        await tester.pumpAndSettle();
+
+        final error = find.byKey(const Key('workflow-error-feedback'));
+        _expectMessageBox(tester, error, BifrostTone.error, theme);
+        // The workflow's own error, under it, is the same kind of message.
+        final line = find.text('The workflow has invalid required values.');
+        expect(line, findsOneWidget);
+        _expectMessageBox(
+          tester,
+          find.ancestor(of: line, matching: find.byType(MaestroMessageBox)),
+          BifrostTone.error,
+          theme,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenAShortPane_WhenASaveIsRefused_ThenItsMessagesScrollAndNothingOverflows',
+    (tester) async {
+      // What the terminal leaves the page in the smallest window.
+      _surface(tester, const Size(596, 280), textScale: 2);
+      final repository = _Repository()..definitions.add(_definition());
+      await tester.pumpWidget(
+        _app(repository: repository, theme: maestroTheme(Brightness.light)),
+      );
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(tester.element(find.byType(WorkflowEditorPage)))
+          .read(workflowControllerProvider.notifier)
+        ..setName('')
+        ..save();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('workflow-error-feedback')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GivenNoWorkflows_WhenTheListIsDrawn_ThenItsOneSentenceIsPlainText',
+    (tester) async {
+      _surface(tester, const Size(1200, 900));
+      await tester.pumpWidget(_app(theme: maestroTheme(Brightness.light)));
+      await tester.pumpAndSettle();
+
+      final note = find.ancestor(
+        of: find.text('No saved workflows.'),
+        matching: find.byType(MaestroEmptyNote),
+      );
+      expect(note, findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.text('No saved workflows.'))
+            .flagsCollection
+            .isHeader,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'GivenTheEditor_WhenDrawn_ThenAddStepHasTheOutlinedButtonsFaceAndNoChipIsLeft',
+    (tester) async {
+      _surface(tester, const Size(1200, 1400));
+      await tester.pumpWidget(_app(theme: maestroTheme(Brightness.light)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Chip), findsNothing);
+      final face = find.widgetWithText(MaestroMenuButtonFace, 'Add step');
+      expect(tester.widget<MaestroMenuButtonFace>(face).enabled, isTrue);
+      expect(tester.getSize(face).height, 44);
+    },
+  );
+
+  testWidgets(
+    'GivenAgentsAndProjects_WhenTheirStatesAreTold_ThenEachHasItsTonesIcon',
+    (tester) async {
+      _surface(tester, const Size(1200, 1600));
+      final repository = _Repository()
+        ..definitions.add(_definition(projectIds: const ['two']));
+      await tester.pumpWidget(
+        _app(
+          repository: repository,
+          projects: [_project('one', true), _project('two', false)],
+          theme: maestroTheme(Brightness.light),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        _toneOf(tester, find.textContaining('agent CLI and model').first),
+        BifrostTone.info,
+      );
+      expect(_toneOf(tester, find.text('Unavailable')), BifrostTone.warning);
+      expect(
+        _toneOf(tester, find.textContaining('Editing and saving are allowed')),
+        BifrostTone.warning,
+      );
+      await tester.tap(find.byKey(const ValueKey('workflow-workflow-id')));
+      await tester.pumpAndSettle();
+      expect(
+        _toneOf(tester, find.text('This agent and model are ready.').first),
+        BifrostTone.success,
+      );
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTextAt${scale}TimesItsSize_WhenAWorkflowIsEditedInTheSmallestPane_ThenNothingOverflows',
+      (tester) async {
+        // The workspace of the smallest window, 900 wide, and tall enough for
+        // the whole form to be laid out.
+        _surface(tester, const Size(596, 4000), textScale: scale);
+        final repository = _Repository()
+          ..definitions.add(_definition(projectIds: const ['two']));
+        await tester.pumpWidget(
+          _app(
+            repository: repository,
+            codex: _CatalogAdapter(
+              AgentCliCatalog(
+                kind: AgentCliKind.codex,
+                installation: AgentCliInstallation.available,
+                session: AgentCliSession.authenticated,
+                modelVerification: AgentModelVerification.accountVerified,
+                models: const <String>[
+                  'gpt-5.4',
+                  'a-model-whose-name-is-longer-than-the-field-that-shows-it',
+                ],
+                guidance: 'Safe catalog.',
+              ),
+            ),
+            projects: [_project('one', true), _project('two', false)],
+            theme: maestroTheme(Brightness.light),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('workflow-workflow-id')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('step-model-plan')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('a-model-whose-name').last);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('a-model-whose-name'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}
+
+/// A window of [size] with text at [textScale] times its size, put back when
+/// the test ends.
+void _surface(WidgetTester tester, Size size, {double textScale = 1}) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// The tone of the message [words] are the words of.
+BifrostTone _toneOf(WidgetTester tester, Finder words) => tester
+    .widget<MaestroFeedback>(
+      find.ancestor(of: words, matching: find.byType(MaestroFeedback)),
+    )
+    .tone;
+
+/// [message] is, or holds, a box with an even edge in [tone]'s colour around
+/// the tone's icon.
+void _expectMessageBox(
+  WidgetTester tester,
+  Finder message,
+  BifrostTone tone,
+  ThemeData theme,
+) {
+  final colour = tone.colorIn(theme.extension<BifrostColors>()!);
+  final box = tester.widget<DecoratedBox>(
+    find
+        .descendant(
+          of: message,
+          matching: find.byType(DecoratedBox),
+          matchRoot: true,
+        )
+        .first,
+  );
+  final border = (box.decoration as BoxDecoration).border! as Border;
+  expect(border.isUniform, isTrue);
+  expect(border.top.width, 1);
+  expect(border.top.color, colour);
+  final icon = tester.widget<Icon>(
+    find.descendant(of: message, matching: find.byType(Icon)),
+  );
+  expect(icon.icon, tone.icon);
+  expect(icon.color, colour);
 }
 
 Future<void> _largeSurface(WidgetTester tester) async {
@@ -624,6 +911,7 @@ Widget _app({
   _Readiness? readiness,
   AgentCliAdapter? codex,
   ValueChanged<WorkbenchInspectorSnapshot>? onInspectorChanged,
+  ThemeData? theme,
 }) {
   final workflowRepository = repository ?? _Repository();
   final design = WorkflowDesignService(
@@ -647,6 +935,7 @@ Widget _app({
       ),
     ],
     child: MaterialApp(
+      theme: theme,
       home: Scaffold(
         body: WorkflowEditorPage(
           projects: projects,

@@ -147,16 +147,28 @@ final List<_Pair> _pairs = [
   (
     name: 'error on workspaceSurface',
     where:
-        "an error line: a run's, the workflow editor's; the icon of the "
-        "authentication form's and of the startup failure's",
+        "the icon of a failed check of the health page, of the history's and "
+        "the updates' errors, of a run's, of the authentication form's and of "
+        "the startup failure's",
     foreground: (theme) => theme.colorScheme.error,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: textContrast,
   ),
   (
     name: 'warning on workspaceSurface',
-    where: "the icon of an unavailable project's message on its page",
+    where:
+        "the icon of an unavailable project's message on its page and in the "
+        "workflow editor, of a degraded check and of an agent's state",
     foreground: (theme) => _bifrost(theme).warning,
+    background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'success on workspaceSurface',
+    where:
+        'the icon of a check that is ready, of an agent that is, and of the '
+        "history's and the updates' good news",
+    foreground: (theme) => _bifrost(theme).success,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,
   ),
@@ -204,15 +216,17 @@ final List<_Pair> _pairs = [
   (
     name: 'text on the selection',
     where:
-        "the current step's name and model, a selected run's name, status "
-        'and branch',
+        "the current step's name and model, a selected run's name, status, "
+        "branch and id, a selected workflow's name and revision",
     foreground: (theme) => _bifrost(theme).text,
     background: (theme) => theme.listTileTheme.selectedTileColor!,
     minimum: textContrast,
   ),
   (
     name: 'info on workspaceSurface',
-    where: "the icon and the edge of an interrupted run's offer",
+    where:
+        "the icon and the edge of an interrupted run's offer; the icon of an "
+        "agent's state in the workflow editor and of a declined update",
     foreground: (theme) => _bifrost(theme).info,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,
@@ -220,8 +234,9 @@ final List<_Pair> _pairs = [
   (
     name: 'outline on workspaceSurface',
     where:
-        "the edge of the buttons that open a project's menus, of a run's "
-        "controls and of an interrupted run's offer",
+        "the edge of the buttons that open a project's menus, of the workflow "
+        "editor's Add step, of a run's controls and of an interrupted run's "
+        'offer',
     foreground: (theme) => theme.colorScheme.outline,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,
@@ -238,7 +253,9 @@ final List<_Pair> _pairs = [
   ),
   (
     name: 'muted on container',
-    where: "the icon in the disc over the empty workspace's sentence",
+    where:
+        "the icon in the disc over an empty state's sentence: the workspace, "
+        'the workflows, the health page',
     foreground: (theme) => _bifrost(theme).muted,
     background: (theme) => _bifrost(theme).container,
     minimum: iconContrast,
@@ -431,8 +448,8 @@ final List<_Pair> _pairs = [
   (
     name: 'success on secondaryContainer',
     where:
-        "a success message's coloured edge, a project's lifecycle's icon "
-        'and border',
+        "a success message's icon and border: a project's lifecycle's, the "
+        "workflow editor's",
     foreground: (theme) => _tokens(theme).success,
     background: (theme) => theme.colorScheme.secondaryContainer,
     minimum: iconContrast,
@@ -440,8 +457,8 @@ final List<_Pair> _pairs = [
   (
     name: 'destructive on errorContainer',
     where:
-        "an error message's coloured edge; the icon and border of the "
-        "authentication's error, a project's and its lifecycle's",
+        "an error message's icon and border: the authentication's, a "
+        "project's and its lifecycle's, the workflow editor's",
     foreground: (theme) => _tokens(theme).destructive,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: iconContrast,
@@ -456,8 +473,9 @@ final List<_Pair> _pairs = [
 ];
 
 /// The pairs that fall under AA today in at least one theme, each with the
-/// task of the plan that repairs it. The list only shrinks: a pair that
-/// reaches AA in both themes fails the test until it is taken off.
+/// task of the plan that repairs it. The last screen is moved, so the list is
+/// empty and stays so: a pair under AA is given other colours, or named in
+/// [_exempt] with its reason.
 const Map<String, ({int task, String why})> _pending = {};
 
 /// The pairs that fall under AA for good, each with its reason. One that
@@ -504,6 +522,10 @@ void main() {
       expect(failing, isEmpty, reason: failing.join('\n'));
     },
   );
+
+  test('GivenEveryScreenIsMoved_WhenThePendingListIsRead_ThenItIsEmpty', () {
+    expect(_pending, isEmpty, reason: 'the list is final: see its comment');
+  });
 
   test('GivenThePairsStillListed_WhenMeasured_ThenEachStillFallsUnderAA', () {
     final names = {for (final pair in _pairs) pair.name};

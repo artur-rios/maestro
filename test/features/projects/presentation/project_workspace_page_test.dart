@@ -1424,6 +1424,58 @@ void main() {
     },
   );
 
+  for (final (size, windowed, scale, room) in <(Size, bool, double, double)>[
+    // The room the editor's form had before the redesign of its page.
+    (const Size(800, 600), false, 1, 11),
+    (const Size(900, 640), true, 1, 15),
+    (const Size(900, 640), true, 1.5, 15),
+    (const Size(900, 640), true, 2, 15),
+  ]) {
+    testWidgets(
+      'GivenA${size.width.toInt()}By${size.height.toInt()}WindowAndTextAt${scale}TimesItsSize_WhenAWorkflowIsSavedOverTheTerminal_ThenTheEditorKeepsItsRoomAndNothingOverflows',
+      (tester) async {
+        _useWindow(tester, size);
+        _useTextScale(tester, scale);
+        final repository = _Repository()..records.add(_record());
+        final workflows = _WorkflowRepository()
+          ..definitions.add(_workflowDefinition(projectIds: const []));
+        await tester.pumpWidget(
+          _app(
+            windowed: windowed,
+            repository: repository,
+            workflowService: _workflowService(workflows),
+            terminalBuilder: _WorkbenchTerminalProbe().build,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _toggleTerminalShortcut(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Automations'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final form = find
+            .descendant(
+              of: find.byKey(const Key('workflow-editor-section')),
+              matching: find.byType(ListView),
+            )
+            .last;
+        expect(tester.getSize(form).height, greaterThanOrEqualTo(room));
+
+        await tester.tap(find.byKey(const ValueKey('workflow-workflow-id')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save workflow'));
+        await tester.pumpAndSettle();
+        expect(workflows.definitions.single.revision, 4);
+        expect(
+          find.byKey(const Key('workflow-success-feedback')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'GivenRunningProjectTerminal_WhenProjectChanges_ThenExistingSessionSurvives',
     (tester) async {

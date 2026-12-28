@@ -71,11 +71,10 @@ void main() {
     ),
   };
 
-  /// The files that still name a colour today, each with the task of the
-  /// plan that clears it and how many times it matches each pattern of
-  /// [forbidden]. The list only shrinks: a count that goes up fails, one
-  /// that goes down fails until it is lowered here, and a file that no
-  /// longer breaks the rule until it is taken off.
+  /// The files that still name a colour, each with the task of the plan that
+  /// clears it and how many times it matches each pattern of [forbidden]. The
+  /// last screen is moved, so the list is empty and stays so: a new colour is
+  /// taken from the theme, or named in [permanent] with its reason.
   const pending =
       <String, ({int task, String what, Map<String, int> counts})>{};
 
@@ -230,6 +229,10 @@ void main() {
       );
     },
   );
+
+  test('GivenEveryScreenIsMoved_WhenThePendingListIsRead_ThenItIsEmpty', () {
+    expect(pending, isEmpty, reason: 'the list is final: see its comment');
+  });
 
   test('GivenTheFilesStillListed_WhenScanned_ThenEachStillNamesAColour', () {
     final all = sources();

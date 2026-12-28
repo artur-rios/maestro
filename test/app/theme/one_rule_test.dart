@@ -118,25 +118,13 @@ void main() {
     ),
   };
 
-  /// The files that still restyle by hand today, each with the task of the
-  /// plan that clears it and how many times it matches each pattern of
-  /// [forbidden], beyond its permanent exception. The list only shrinks: a
-  /// count that goes up fails, one that goes down fails until it is lowered
-  /// here, and a file that no longer breaks the rule until it is taken off.
-  const pending = <String, ({int task, String what, Map<String, int> counts})>{
-    // Task 8: workflows, foundation, history, updates.
-    'lib/features/workflows/presentation/workflow_editor_page.dart': (
-      task: 8,
-      what:
-          "the save button's styleFrom, the error line's TextStyle, the "
-          "feedback's radius",
-      counts: {
-        'a button styled by hand': 1,
-        'a text style built by hand': 1,
-        'a radius typed by hand': 1,
-      },
-    ),
-  };
+  /// The files that still restyle by hand, each with the task of the plan
+  /// that clears it and how many times it matches each pattern of
+  /// [forbidden], beyond its permanent exception. The last screen is moved, so
+  /// the list is empty and stays so: a new break is taken out, or named in
+  /// [permanent] with its Decision.
+  const pending =
+      <String, ({int task, String what, Map<String, int> counts})>{};
 
   /// The application's own sources by their path from the package's root,
   /// with `/` on every platform, each with its comment lines taken out.
@@ -351,6 +339,10 @@ void main() {
           'Bifrost, or name the exception here with its reason:\n'
           '${offenders.join('\n')}',
     );
+  });
+
+  test('GivenEveryScreenIsMoved_WhenThePendingListIsRead_ThenItIsEmpty', () {
+    expect(pending, isEmpty, reason: 'the list is final: see its comment');
   });
 
   test('GivenTheFilesStillListed_WhenScanned_ThenEachStillRestylesByHand', () {

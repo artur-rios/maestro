@@ -1,5 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maestro/app/maestro_empty_note.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_form_spacing.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_menu_button_face.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -66,70 +73,69 @@ final class _WorkflowEditorPageState extends ConsumerState<WorkflowEditorPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(workflowControllerProvider);
     final controller = ref.read(workflowControllerProvider.notifier);
-    final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     final publisher =
         widget.onInspectorChanged ?? WorkbenchInspectorScope.maybeOf(context);
     _scheduleInspector(_workflowInspectorSnapshot(state), publisher);
-    final workflowList = Material(
-      color: tokens?.navigatorSurface ?? theme.colorScheme.surfaceContainerLow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: tokens?.toolbarHeight ?? 36,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('Workflows', style: theme.textTheme.titleSmall),
-                  ),
-                  PopupMenuButton<WorkflowKind>(
-                    tooltip: 'Create workflow',
-                    enabled: !state.busy && !state.catalogBusy,
-                    onSelected: controller.create,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: WorkflowKind.reusable,
-                        child: Text('New reusable workflow'),
-                      ),
-                      PopupMenuItem(
-                        value: WorkflowKind.oneOff,
-                        child: Text('New one-off workflow'),
-                      ),
-                    ],
-                    icon: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, color: tokens?.subtleBorder),
-          if (state.busy) const LinearProgressIndicator(),
-          Expanded(
-            child: ListView(
-              children: [
-                if (state.definitions.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No saved workflows.'),
-                  ),
-                for (final definition in state.definitions)
-                  ListTile(
-                    key: ValueKey('workflow-${definition.id}'),
-                    selected: state.draft.id == definition.id,
-                    title: Text(definition.name ?? 'One-off workflow'),
-                    subtitle: Text('Revision ${definition.revision}'),
-                    onTap: state.busy || state.catalogBusy
-                        ? null
-                        : () => controller.select(definition.id),
-                  ),
+    final workflowList = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MaestroSectionBar(
+          title: const Text('Workflows'),
+          actions: [
+            PopupMenuButton<WorkflowKind>(
+              tooltip: 'Create workflow',
+              enabled: !state.busy && !state.catalogBusy,
+              onSelected: controller.create,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: WorkflowKind.reusable,
+                  child: Text('New reusable workflow'),
+                ),
+                PopupMenuItem(
+                  value: WorkflowKind.oneOff,
+                  child: Text('New one-off workflow'),
+                ),
               ],
+              icon: const Icon(Icons.add),
             ),
+          ],
+        ),
+        const Divider(height: 1),
+        if (state.busy) const LinearProgressIndicator(),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(BifrostSpace.s8),
+            children: [
+              if (state.definitions.isEmpty)
+                const MaestroEmptyNote(
+                  icon: Icons.account_tree_outlined,
+                  message: 'No saved workflows.',
+                ),
+              for (final definition in state.definitions)
+                ListTile(
+                  key: ValueKey('workflow-${definition.id}'),
+                  selected: state.draft.id == definition.id,
+                  dense: true,
+                  minTileHeight: BifrostSizes.control,
+                  minVerticalPadding: BifrostSpace.s4,
+                  // The list's own padding makes up the rest, so that a row's
+                  // name stands under the bar's title.
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: BifrostSpace.s8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(BifrostRadius.field),
+                  ),
+                  title: Text(definition.name ?? 'One-off workflow'),
+                  subtitle: Text('Revision ${definition.revision}'),
+                  onTap: state.busy || state.catalogBusy
+                      ? null
+                      : () => controller.select(definition.id),
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
     final editor = _Editor(
       state: state,
@@ -140,20 +146,20 @@ final class _WorkflowEditorPageState extends ConsumerState<WorkflowEditorPage> {
     );
     return Material(
       key: const Key('workflow-editor-section'),
-      color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+      color: MaestroThemeTokens.of(context).workspaceSurface,
       child: LayoutBuilder(
         builder: (context, constraints) => constraints.maxWidth < 760
             ? Column(
                 children: [
                   SizedBox(height: 190, child: workflowList),
-                  Divider(height: 1, color: tokens?.subtleBorder),
+                  const Divider(height: 1),
                   Expanded(child: editor),
                 ],
               )
             : Row(
                 children: [
                   SizedBox(width: 260, child: workflowList),
-                  VerticalDivider(width: 1, color: tokens?.subtleBorder),
+                  const VerticalDivider(width: 1),
                   Expanded(child: editor),
                 ],
               ),
@@ -312,7 +318,6 @@ final class _Editor extends ConsumerWidget {
     final draft = state.draft;
     final enabled = !state.busy && !state.catalogBusy;
     final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     final projectOptions =
         <_WorkflowProjectOption>[
           for (final project in projects)
@@ -337,239 +342,256 @@ final class _Editor extends ConsumerWidget {
           (first, second) =>
               first.name.toLowerCase().compareTo(second.name.toLowerCase()),
         );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SizedBox(
-          height: tokens?.toolbarHeight ?? 36,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 8),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    draft.id == null ? 'Create workflow' : 'Edit workflow',
-                    style: theme.textTheme.titleSmall,
-                  ),
+    final messages = <Widget>[
+      if (state.feedback case final feedback?)
+        _WorkflowMessage(feedback: feedback),
+      if (state.workflowError case final error?)
+        MaestroMessageBox(tone: BifrostTone.error, child: Text(error)),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          MaestroSectionBar(
+            title: Text(draft.id == null ? 'Create workflow' : 'Edit workflow'),
+            actions: <Widget>[
+              FilledButton(
+                onPressed: state.busy || state.catalogBusy
+                    ? null
+                    : controller.save,
+                child: Text(state.busy ? 'Saving…' : 'Save workflow'),
+              ),
+              const SizedBox(width: BifrostSpace.s4),
+            ],
+          ),
+          const Divider(height: 1),
+          // The messages stay in view over the form. The terminal can leave
+          // the page less room than they need: they then scroll, in half of
+          // what is under the bar.
+          if (messages.isNotEmpty)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(
+                  0,
+                  (constraints.maxHeight -
+                          MaestroThemeTokens.of(context).toolbarHeight -
+                          1) /
+                      2,
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(0, tokens?.controlHeight ?? 36),
-                  ),
-                  onPressed: state.busy || state.catalogBusy
-                      ? null
-                      : controller.save,
-                  child: Text(state.busy ? 'Saving…' : 'Save workflow'),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: BifrostSpace.s16,
+                  vertical: BifrostSpace.s8,
                 ),
-              ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: BifrostSpace.s8,
+                  children: messages,
+                ),
+              ),
             ),
-          ),
-        ),
-        Divider(height: 1, color: tokens?.subtleBorder),
-        if (state.feedback case final feedback?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: _WorkflowMessage(feedback: feedback),
-          ),
-        if (state.workflowError case final error?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              error,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  SegmentedButton<WorkflowKind>(
-                    segments: const [
-                      ButtonSegment(
-                        value: WorkflowKind.reusable,
-                        label: Text('Reusable'),
-                      ),
-                      ButtonSegment(
-                        value: WorkflowKind.oneOff,
-                        label: Text('One-off'),
-                      ),
-                    ],
-                    selected: {draft.kind},
-                    onSelectionChanged: !enabled
-                        ? null
-                        : (value) => controller.setKind(value.single),
-                  ),
-                  const SizedBox(height: MaestroFormSpacing.fieldToField),
-                  TextFormField(
-                    key: ValueKey(
-                      'workflow-name-${draft.id ?? 'new'}-${draft.kind.name}',
-                    ),
-                    initialValue: draft.name,
-                    enabled: enabled,
-                    decoration: InputDecoration(
-                      labelText: draft.kind == WorkflowKind.reusable
-                          ? 'Workflow name'
-                          : 'Workflow name (optional)',
-                      errorText:
-                          state.workflowError != null &&
-                              draft.kind == WorkflowKind.reusable &&
-                              (draft.name?.trim().isEmpty ?? true)
-                          ? 'Reusable workflows require a name.'
-                          : null,
-                    ),
-                    onChanged: controller.setName,
-                  ),
-                  const SizedBox(height: MaestroFormSpacing.fieldToField),
-                  DropdownButtonFormField<WorkItemType>(
-                    initialValue: draft.unitType,
-                    decoration: const InputDecoration(
-                      labelText: 'Work-item approach',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: WorkItemType.useCase,
-                        child: Text('Use case'),
-                      ),
-                      DropdownMenuItem(
-                        value: WorkItemType.githubIssue,
-                        child: Text('GitHub issue'),
-                      ),
-                      DropdownMenuItem(
-                        value: WorkItemType.freeFormTask,
-                        child: Text('Free-form task'),
-                      ),
-                    ],
-                    onChanged: !enabled
-                        ? null
-                        : (value) {
-                            if (value != null) controller.setUnitType(value);
-                          },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Steps',
-                          style: Theme.of(context).textTheme.titleLarge,
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: ListView(
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
+                  children: [
+                    SegmentedButton<WorkflowKind>(
+                      segments: const [
+                        ButtonSegment(
+                          value: WorkflowKind.reusable,
+                          label: Text('Reusable'),
                         ),
-                      ),
-                      Semantics(
-                        label: 'Refresh agent catalogs',
-                        button: true,
-                        child: IconButton(
-                          tooltip: 'Refresh agent catalogs',
-                          onPressed: state.busy || state.catalogBusy
-                              ? null
-                              : controller.refreshAgents,
-                          icon: const Icon(Icons.refresh),
+                        ButtonSegment(
+                          value: WorkflowKind.oneOff,
+                          label: Text('One-off'),
                         ),
+                      ],
+                      selected: {draft.kind},
+                      onSelectionChanged: !enabled
+                          ? null
+                          : (value) => controller.setKind(value.single),
+                    ),
+                    const SizedBox(height: MaestroFormSpacing.fieldToField),
+                    TextFormField(
+                      key: ValueKey(
+                        'workflow-name-${draft.id ?? 'new'}-${draft.kind.name}',
                       ),
-                    ],
-                  ),
-                  if (state.catalogBusy) const LinearProgressIndicator(),
-                  for (final (index, step) in draft.steps.indexed)
-                    Focus(
-                      onFocusChange: (focused) {
-                        if (focused) onStepSelected(step.rowKey);
-                      },
-                      child: GestureDetector(
-                        key: ValueKey(step.rowKey),
-                        behavior: HitTestBehavior.translucent,
-                        onTap: () => onStepSelected(step.rowKey),
-                        child: Semantics(
-                          selected: selectedStepRowKey == step.rowKey,
-                          child: _StepRow(
-                            step: step,
-                            index: index,
-                            count: draft.steps.length,
-                            hasError: state.rowErrors.contains(step.rowKey),
-                            enabled: enabled,
-                            catalogs: state.catalogs,
-                            rowState: state.agentRowStates[step.rowKey],
-                            pendingKind: state.pendingCliKinds[step.rowKey],
+                      initialValue: draft.name,
+                      enabled: enabled,
+                      decoration: InputDecoration(
+                        labelText: draft.kind == WorkflowKind.reusable
+                            ? 'Workflow name'
+                            : 'Workflow name (optional)',
+                        errorText:
+                            state.workflowError != null &&
+                                draft.kind == WorkflowKind.reusable &&
+                                (draft.name?.trim().isEmpty ?? true)
+                            ? 'Reusable workflows require a name.'
+                            : null,
+                      ),
+                      onChanged: controller.setName,
+                    ),
+                    const SizedBox(height: MaestroFormSpacing.fieldToField),
+                    DropdownButtonFormField<WorkItemType>(
+                      initialValue: draft.unitType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Work-item approach',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: WorkItemType.useCase,
+                          child: _Choice('Use case'),
+                        ),
+                        DropdownMenuItem(
+                          value: WorkItemType.githubIssue,
+                          child: _Choice('GitHub issue'),
+                        ),
+                        DropdownMenuItem(
+                          value: WorkItemType.freeFormTask,
+                          child: _Choice('Free-form task'),
+                        ),
+                      ],
+                      onChanged: !enabled
+                          ? null
+                          : (value) {
+                              if (value != null) controller.setUnitType(value);
+                            },
+                    ),
+                    const SizedBox(height: BifrostSpace.s16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Steps',
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
+                        Semantics(
+                          label: 'Refresh agent catalogs',
+                          button: true,
+                          child: IconButton(
+                            tooltip: 'Refresh agent catalogs',
+                            onPressed: state.busy || state.catalogBusy
+                                ? null
+                                : controller.refreshAgents,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (state.catalogBusy) const LinearProgressIndicator(),
+                    for (final (index, step) in draft.steps.indexed)
+                      Focus(
+                        onFocusChange: (focused) {
+                          if (focused) onStepSelected(step.rowKey);
+                        },
+                        child: GestureDetector(
+                          key: ValueKey(step.rowKey),
+                          behavior: HitTestBehavior.translucent,
+                          onTap: () => onStepSelected(step.rowKey),
+                          child: Semantics(
+                            selected: selectedStepRowKey == step.rowKey,
+                            child: _StepRow(
+                              step: step,
+                              index: index,
+                              count: draft.steps.length,
+                              hasError: state.rowErrors.contains(step.rowKey),
+                              enabled: enabled,
+                              catalogs: state.catalogs,
+                              rowState: state.agentRowStates[step.rowKey],
+                              pendingKind: state.pendingCliKinds[step.rowKey],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: PopupMenuButton<WorkflowStepKind>(
-                      tooltip: 'Add workflow step',
-                      enabled: enabled,
-                      onSelected: controller.addStep,
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: WorkflowStepKind.plan,
-                          child: Text('Add Plan step'),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PopupMenuButton<WorkflowStepKind>(
+                        tooltip: 'Add workflow step',
+                        enabled: enabled,
+                        onSelected: controller.addStep,
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: WorkflowStepKind.plan,
+                            child: Text('Add Plan step'),
+                          ),
+                          PopupMenuItem(
+                            value: WorkflowStepKind.execute,
+                            child: Text('Add Execute step'),
+                          ),
+                          PopupMenuItem(
+                            value: WorkflowStepKind.review,
+                            child: Text('Add Review step'),
+                          ),
+                          PopupMenuItem(
+                            value: WorkflowStepKind.custom,
+                            child: Text('Add custom step'),
+                          ),
+                        ],
+                        borderRadius: MaestroMenuButtonFace.corners,
+                        child: MaestroMenuButtonFace(
+                          icon: Icons.add,
+                          label: 'Add step',
+                          enabled: enabled,
                         ),
-                        PopupMenuItem(
-                          value: WorkflowStepKind.execute,
-                          child: Text('Add Execute step'),
-                        ),
-                        PopupMenuItem(
-                          value: WorkflowStepKind.review,
-                          child: Text('Add Review step'),
-                        ),
-                        PopupMenuItem(
-                          value: WorkflowStepKind.custom,
-                          child: Text('Add custom step'),
-                        ),
-                      ],
-                      child: const Chip(
-                        avatar: Icon(Icons.add),
-                        label: Text('Add step'),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Associated projects',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    draft.kind == WorkflowKind.oneOff
-                        ? 'One-off workflows choose a project when a run starts.'
-                        : 'Optional. Select every project that can reuse this workflow.',
-                  ),
-                  for (final project in projectOptions)
-                    CheckboxListTile(
-                      key: ValueKey('workflow-project-${project.id}'),
-                      value: draft.projectIds.contains(project.id),
-                      onChanged: !enabled || draft.kind == WorkflowKind.oneOff
-                          ? null
-                          : (value) => controller.toggleProject(
-                              project.id,
-                              value ?? false,
-                            ),
-                      title: Text(project.name),
-                      subtitle: project.unavailable
-                          ? Text(
-                              project.deleted
-                                  ? 'Unavailable — Deleted project metadata'
-                                  : 'Unavailable',
-                            )
-                          : null,
+                    const SizedBox(height: BifrostSpace.s16),
+                    Text(
+                      'Associated projects',
+                      style: theme.textTheme.titleLarge,
                     ),
-                  if (projectOptions.any((project) => project.unavailable) ||
-                      state.unavailableProjectIds.isNotEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Editing and saving are allowed. Execution is blocked for unavailable projects.',
+                    Text(
+                      draft.kind == WorkflowKind.oneOff
+                          ? 'One-off workflows choose a project when a run starts.'
+                          : 'Optional. Select every project that can reuse this workflow.',
+                    ),
+                    for (final project in projectOptions)
+                      CheckboxListTile(
+                        key: ValueKey('workflow-project-${project.id}'),
+                        value: draft.projectIds.contains(project.id),
+                        onChanged: !enabled || draft.kind == WorkflowKind.oneOff
+                            ? null
+                            : (value) => controller.toggleProject(
+                                project.id,
+                                value ?? false,
+                              ),
+                        title: Text(project.name),
+                        subtitle: project.unavailable
+                            ? MaestroFeedback(
+                                tone: BifrostTone.warning,
+                                child: Text(
+                                  project.deleted
+                                      ? 'Unavailable — Deleted project metadata'
+                                      : 'Unavailable',
+                                ),
+                              )
+                            : null,
                       ),
-                    ),
-                  const SizedBox(height: 16),
-                ],
+                    if (projectOptions.any((project) => project.unavailable) ||
+                        state.unavailableProjectIds.isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: BifrostSpace.s8),
+                        child: MaestroFeedback(
+                          tone: BifrostTone.warning,
+                          child: Text(
+                            'Editing and saving are allowed. Execution is blocked for unavailable projects.',
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: BifrostSpace.s16),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -662,18 +684,22 @@ final class _StepRow extends ConsumerWidget {
         DropdownButtonFormField<AgentCliKind>(
           key: ValueKey('step-cli-${step.rowKey}'),
           initialValue: selectedKind,
+          isExpanded: true,
           decoration: InputDecoration(
             labelText: 'Agent CLI for step $position',
           ),
           items: const [
             DropdownMenuItem(
               value: AgentCliKind.claudeCode,
-              child: Text('Claude Code'),
+              child: _Choice('Claude Code'),
             ),
-            DropdownMenuItem(value: AgentCliKind.codex, child: Text('Codex')),
+            DropdownMenuItem(
+              value: AgentCliKind.codex,
+              child: _Choice('Codex'),
+            ),
             DropdownMenuItem(
               value: AgentCliKind.openCode,
-              child: Text('OpenCode'),
+              child: _Choice('OpenCode'),
             ),
           ],
           onChanged: enabled
@@ -690,6 +716,7 @@ final class _StepRow extends ConsumerWidget {
           initialValue: selectedModel != null && models.contains(selectedModel)
               ? selectedModel
               : null,
+          isExpanded: true,
           decoration: InputDecoration(
             labelText: 'Model for step $position',
             hintText: selectedModel != null && !models.contains(selectedModel)
@@ -698,7 +725,7 @@ final class _StepRow extends ConsumerWidget {
           ),
           items: [
             for (final model in models)
-              DropdownMenuItem(value: model, child: Text(model)),
+              DropdownMenuItem(value: model, child: _Choice(model)),
           ],
           onChanged: enabled && catalogUsable
               ? (value) {
@@ -712,18 +739,24 @@ final class _StepRow extends ConsumerWidget {
         Semantics(
           liveRegion: true,
           label: 'Agent status for step $position. ${_guidance(rowState)}',
-          child: Text(_guidance(rowState)),
+          child: MaestroFeedback(
+            tone: _guidanceTone(rowState),
+            child: Text(_guidance(rowState)),
+          ),
         ),
       ],
     );
     return LayoutBuilder(
       builder: (context, constraints) => constraints.maxWidth < 560
           ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Step $position'),
+                  Text(
+                    'Step $position',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const SizedBox(height: MaestroFormSpacing.sectionToControl),
                   nameField,
                   const SizedBox(height: MaestroFormSpacing.fieldToField),
@@ -736,11 +769,23 @@ final class _StepRow extends ConsumerWidget {
               ),
             )
           : Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 32, child: Text('$position')),
+                  // On the line of the step's name, which its field centres.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: BifrostSpace.s32,
+                      minHeight: BifrostSizes.control,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text('$position'),
+                    ),
+                  ),
                   Expanded(
                     child: Column(
                       children: [
@@ -765,6 +810,30 @@ final class _StepRow extends ConsumerWidget {
       _ => state.guidance,
     };
   }
+
+  static BifrostTone _guidanceTone(AgentRowState? state) =>
+      switch (state?.code) {
+        AgentRowStateCode.ready => BifrostTone.success,
+        null ||
+        AgentRowStateCode.unassigned ||
+        AgentRowStateCode.cliOnly => BifrostTone.info,
+        AgentRowStateCode.cliMissing ||
+        AgentRowStateCode.cliInaccessible ||
+        AgentRowStateCode.unauthenticated ||
+        AgentRowStateCode.catalogUnverified ||
+        AgentRowStateCode.modelWithdrawn => BifrostTone.warning,
+      };
+}
+
+/// One choice of a dropdown, on the one line its field has.
+final class _Choice extends StatelessWidget {
+  const _Choice(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
 }
 
 final class _WorkflowProjectOption {
@@ -813,41 +882,21 @@ final class _WorkflowMessage extends StatelessWidget {
   const _WorkflowMessage({required this.feedback});
   final WorkflowFeedback feedback;
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label:
-          '${feedback.isSuccess ? 'Workflow success' : 'Workflow error'}. ${feedback.message}. ${feedback.remediation ?? ''}',
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          key: Key(
-            feedback.isSuccess
-                ? 'workflow-success-feedback'
-                : 'workflow-error-feedback',
-          ),
-          decoration: BoxDecoration(
-            color: feedback.isSuccess
-                ? theme.colorScheme.secondaryContainer
-                : theme.colorScheme.errorContainer,
-            border: Border(
-              left: BorderSide(
-                color: feedback.isSuccess
-                    ? tokens?.success ?? theme.colorScheme.primary
-                    : tokens?.destructive ?? theme.colorScheme.error,
-                width: 3,
-              ),
-            ),
-            borderRadius: BorderRadius.circular(tokens?.smallRadius ?? 4),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text([feedback.message, ?feedback.remediation].join(' ')),
-          ),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label:
+        '${feedback.isSuccess ? 'Workflow success' : 'Workflow error'}. ${feedback.message}. ${feedback.remediation ?? ''}',
+    child: ExcludeSemantics(
+      child: MaestroMessageBox(
+        boxKey: Key(
+          feedback.isSuccess
+              ? 'workflow-success-feedback'
+              : 'workflow-error-feedback',
         ),
+        tone: feedback.isSuccess ? BifrostTone.success : BifrostTone.error,
+        child: Text([feedback.message, ?feedback.remediation].join(' ')),
       ),
-    );
-  }
+    ),
+  );
 }
