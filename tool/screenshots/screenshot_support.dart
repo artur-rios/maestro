@@ -219,6 +219,19 @@ Element _leaf(WidgetTester tester) {
   return leaf;
 }
 
+/// Has the pictures on screen (the mark) decoded and drawn: decoding is real
+/// work, which the test's clock does not run, and an [Image] not yet decoded
+/// is captured as an empty box of its size.
+Future<void> _decodeImages(WidgetTester tester) async {
+  final images = find.byType(Image).evaluate().toList();
+  await tester.runAsync(() async {
+    for (final element in images) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
 /// Writes what the pumped window shows to
 /// `build/screenshots/<set>/<name>_<theme>_<width>.png`, at one pixel per
 /// logical pixel. Fails unless the app resolved the [brightness] asked for:
@@ -238,6 +251,7 @@ Future<void> capture(
       '${themeName(resolved)} one.',
     );
   }
+  await _decodeImages(tester);
   final file = _captureFile(name, resolved, size.width.round());
   final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
 

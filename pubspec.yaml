@@ -92,6 +92,7 @@ flutter:
     # theme carries the mark. Shipping it in the bundle is what puts it beside
     # the executable in a development run and inside the AppImage alike.
     - assets/icons/maestro.png
+    - assets/brand/mark.png
 
   fonts:
     - family: MesloLGM Nerd Font

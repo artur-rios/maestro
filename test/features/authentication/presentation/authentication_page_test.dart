@@ -162,6 +162,30 @@ void main() {
     },
   );
 
+  testWidgets(
+    'GivenTheIdentityPanel_WhenShown_ThenTheMarkHeadsItAt32PixelsAndSaysNothing',
+    (tester) async {
+      await tester.pumpWidget(_testApp(_authenticationService()));
+      await tester.pumpAndSettle();
+      final panel = find.byKey(const Key('authentication-identity-panel'));
+      final mark = find.descendant(of: panel, matching: find.byType(Image));
+
+      expect(mark, findsOneWidget);
+      expect(tester.getSize(mark), const Size.square(32));
+      final image = tester.widget<Image>(mark);
+      expect((image.image as AssetImage).assetName, 'assets/brand/mark.png');
+      expect(image.excludeFromSemantics, isTrue);
+      expect(
+        find.descendant(of: mark, matching: find.byType(Semantics)),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.account_tree_outlined), findsNothing);
+      final name = find.descendant(of: panel, matching: find.text('Maestro'));
+      expect(tester.getRect(mark).bottom, lessThan(tester.getRect(name).top));
+      expect(tester.getRect(mark).left, tester.getRect(name).left);
+    },
+  );
+
   testWidgets('GivenNarrowSignedOutApp_WhenShown_ThenIdentityPanelCollapses', (
     tester,
   ) async {

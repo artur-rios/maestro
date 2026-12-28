@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
@@ -256,6 +257,67 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'GivenWindowChrome_WhenDrawn_ThenTheMarkStandsBeforeTheNameAt20PixelsAndSaysNothing',
+    (tester) async {
+      await tester.pumpWidget(
+        _plainChrome(actions: const <Widget>[SizedBox(), SizedBox()]),
+      );
+      final bar = find.byKey(const Key('maestro-title-bar'));
+      final mark = find.descendant(of: bar, matching: find.byType(Image));
+
+      expect(mark, findsOneWidget);
+      expect(tester.getSize(mark), const Size.square(20));
+      final image = tester.widget<Image>(mark);
+      expect((image.image as AssetImage).assetName, 'assets/brand/mark.png');
+      expect(image.excludeFromSemantics, isTrue);
+      expect(
+        find.descendant(of: mark, matching: find.byType(Semantics)),
+        findsNothing,
+      );
+      final name = tester.getRect(find.text('Maestro'));
+      expect(tester.getRect(mark).right, lessThan(name.left));
+      expect(tester.getCenter(mark).dy, tester.getCenter(bar).dy);
+      final row = tester.widget<Row>(
+        find.descendant(of: bar, matching: find.byType(Row)).first,
+      );
+      expect(row.children, hasLength(6));
+    },
+  );
+
+  testWidgets('GivenTheMark_WhenDragged_ThenWindowDragStarts', (tester) async {
+    final window = FakeDesktopWindowPort();
+    await tester.pumpWidget(
+      _host(
+        MaestroWindowChrome(
+          window: window,
+          title: 'Maestro',
+          child: const SizedBox(),
+        ),
+      ),
+    );
+
+    await tester.drag(find.byType(Image), const Offset(12, 0));
+
+    expect(window.commands, <String>['beginDrag']);
+  });
+
+  test('GivenTheApplicationsAssets_WhenTheMarkIsLookedUp_ThenItShipsAtThreeDensities', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+
+    expect(
+      manifest
+          .getAssetVariants('assets/brand/mark.png')
+          ?.map((variant) => variant.key),
+      unorderedEquals(<String>[
+        'assets/brand/mark.png',
+        'assets/brand/2.0x/mark.png',
+        'assets/brand/3.0x/mark.png',
+      ]),
+    );
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets(

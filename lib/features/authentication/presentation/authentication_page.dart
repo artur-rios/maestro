@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_form_spacing.dart';
 import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_mark.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_window_chrome.dart';
 import 'package:maestro/features/appearance/presentation/appearance_controller.dart';
@@ -626,11 +627,7 @@ final class _AuthenticationIdentityPanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Icon(
-                    Icons.account_tree_outlined,
-                    size: 40,
-                    color: theme.colorScheme.primary,
-                  ),
+                  const MaestroMark(size: maestroIdentityMarkSize),
                   const SizedBox(height: BifrostSpace.s24),
                   Text('Maestro', style: theme.textTheme.displaySmall),
                   const SizedBox(height: BifrostSpace.s12),

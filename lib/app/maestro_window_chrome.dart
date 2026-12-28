@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_mark.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,14 +74,21 @@ final class _MaestroWindowChromeState extends State<MaestroWindowChrome> {
                           padding: const EdgeInsets.symmetric(
                             horizontal: BifrostSpace.s16,
                           ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              widget.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
+                          child: Row(
+                            spacing: BifrostSpace.s8,
+                            children: <Widget>[
+                              const MaestroMark(size: maestroTitleMarkSize),
+                              Flexible(
+                                child: Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
