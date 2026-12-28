@@ -27,6 +27,31 @@ final class MaestroPane extends StatelessWidget {
   Widget build(BuildContext context) => BifrostPanel(child: child);
 }
 
+/// Marks the subtree that a part of the frame gives its own button and row
+/// sizes, and keeps the context just [outside] it.
+///
+/// A route captures the themes of the context it is opened from. Opened from
+/// [outside], it captures every theme the page has and none of the frame's.
+final class _FrameThemesScope extends InheritedWidget {
+  const _FrameThemesScope({required this.outside, required super.child});
+
+  final BuildContext outside;
+
+  /// The context just outside every such part [context] is in, or [context].
+  static BuildContext outsideOf(BuildContext context) {
+    var opener = context;
+    while (true) {
+      final scope = opener.getInheritedWidgetOfExactType<_FrameThemesScope>();
+      if (scope == null) return opener;
+      opener = scope.outside;
+    }
+  }
+
+  @override
+  bool updateShouldNotify(_FrameThemesScope oldWidget) =>
+      outside != oldWidget.outside;
+}
+
 /// The 36 px strip the title bar and the toolbars are.
 ///
 /// Its height is fixed, so its words grow with the text scale only until a
@@ -66,7 +91,7 @@ final class MaestroStrip extends StatelessWidget {
                 size: _stripIconSize,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              child: child,
+              child: _FrameThemesScope(outside: context, child: child),
             ),
           ),
         ),
@@ -203,7 +228,7 @@ final class MaestroCompactRows extends StatelessWidget {
     dense: true,
     minTileHeight: MaestroThemeTokens.of(context).controlHeight,
     minVerticalPadding: BifrostSpace.s4,
-    child: child,
+    child: _FrameThemesScope(outside: context, child: child),
   );
 }
 
@@ -217,12 +242,15 @@ final class MaestroCompactRows extends StatelessWidget {
 /// It answers what its actions pass to `Navigator.pop`, and null when it is
 /// left by the barrier or Escape. [dismissible] false takes those two away,
 /// and the system's back with them: only the dialog's own buttons close it.
+///
+/// Opened from a [MaestroStrip] or from [MaestroCompactRows], its buttons and
+/// rows still have Bifrost's own sizes.
 Future<T?> showMaestroDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool dismissible = true,
 }) => showBifrostDialogRoute<T>(
-  context: context,
+  context: _FrameThemesScope.outsideOf(context),
   barrierDismissible: dismissible,
   builder: (context) => PopScope(
     canPop: dismissible,

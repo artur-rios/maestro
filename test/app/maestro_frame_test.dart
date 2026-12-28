@@ -281,6 +281,42 @@ void main() {
       );
     }
 
+    for (final (where, around) in <(String, Widget Function(Widget))>[
+      ('AStrip', (opener) => MaestroStrip(child: opener)),
+      ('CompactRows', (opener) => MaestroCompactRows(child: opener)),
+      (
+        'AStripInCompactRows',
+        (opener) => MaestroCompactRows(child: MaestroStrip(child: opener)),
+      ),
+    ]) {
+      testWidgets(
+        'GivenAnOpenerIn${where}_WhenItsDialogOpens_ThenTheDialogHasBifrostsOwnSizes',
+        (tester) async {
+          Future<_Sizes> sizesFrom(Widget opener) async {
+            await tester.pumpWidget(_host(opener));
+            await tester.tap(find.text('Open'));
+            await tester.pumpAndSettle();
+            final sizes = (
+              button: tester.getSize(find.byKey(_confirm)).height,
+              iconButton: tester.getSize(find.byKey(_iconButton)),
+              icon: IconTheme.of(tester.element(find.byKey(_row))).size,
+              row: tester.getSize(find.byKey(_row)).height,
+            );
+            await tester.tap(find.byKey(_confirm));
+            await tester.pumpAndSettle();
+            return sizes;
+          }
+
+          final plain = await sizesFrom(const _Opener());
+          final framed = await sizesFrom(around(const _Opener()));
+
+          expect(plain.button, greaterThan(36));
+          expect(plain.row, greaterThan(36));
+          expect(framed, plain);
+        },
+      );
+    }
+
     testWidgets(
       'GivenADismissibleDialog_WhenLeftByTheBarrierOrEscape_ThenItAnswersNull',
       (tester) async {
@@ -330,6 +366,12 @@ void main() {
 }
 
 const _dialog = Key('dialog');
+const _confirm = Key('confirm');
+const _iconButton = Key('icon-button');
+const _row = Key('row');
+
+/// What a dialog's controls measure.
+typedef _Sizes = ({double button, Size iconButton, double? icon, double row});
 
 final class _Opener extends StatelessWidget {
   const _Opener({this.dismissible = true, this.onAnswer});
@@ -346,9 +388,21 @@ final class _Opener extends StatelessWidget {
         builder: (context) => BifrostDialogLayout(
           key: _dialog,
           title: 'A dialog',
-          content: Text('Something long to say about it. ' * 12),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('Something long to say about it. ' * 12),
+              const ListTile(key: _row, title: Text('row')),
+              IconButton(
+                key: _iconButton,
+                onPressed: () {},
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
           actions: <Widget>[
             TextButton(
+              key: _confirm,
               onPressed: () => Navigator.pop(context, 'confirmed'),
               child: const Text('Confirm'),
             ),
