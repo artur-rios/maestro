@@ -175,8 +175,17 @@ final List<_Pair> _pairs = [
     minimum: iconContrast,
   ),
   (
+    name: 'info on workspaceSurface',
+    where: "the icon and the edge of an interrupted run's offer",
+    foreground: (theme) => _bifrost(theme).info,
+    background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: iconContrast,
+  ),
+  (
     name: 'outline on workspaceSurface',
-    where: "the edge of the buttons that open a project's menus",
+    where:
+        "the edge of the buttons that open a project's menus and of "
+        "an interrupted run's offer",
     foreground: (theme) => theme.colorScheme.outline,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,

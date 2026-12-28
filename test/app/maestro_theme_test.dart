@@ -58,6 +58,31 @@ void main() {
     }
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenA${brightness.name}ThemeThatIsNotMaestros_WhenItsTokensAreRead_ThenTheyAreMaestrosInThatBrightness',
+      (tester) async {
+        late MaestroThemeTokens tokens;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            home: Builder(
+              builder: (context) {
+                tokens = MaestroThemeTokens.of(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(
+          tokens,
+          same(maestroTheme(brightness).extension<MaestroThemeTokens>()),
+        );
+      },
+    );
+  }
+
   test('GivenBothBrightnesses_WhenThemeBuiltTwice_ThenItIsTheSameInstance', () {
     for (final brightness in Brightness.values) {
       expect(

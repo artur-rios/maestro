@@ -133,12 +133,6 @@ void main() {
         'a radius typed by hand': 1,
       },
     ),
-    // Task 7: run start, active runs, delivery.
-    'lib/features/runs/presentation/run_start_panel.dart': (
-      task: 7,
-      what: "the summary box's radius",
-      counts: {'a radius typed by hand': 1},
-    ),
     // Task 8: workflows, foundation, history, updates.
     'lib/features/workflows/presentation/workflow_editor_page.dart': (
       task: 8,

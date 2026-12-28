@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/features/projects/domain/project_models.dart';
 import 'package:maestro/features/runs/application/run_interruption_reconciler.dart';
 import 'package:maestro/features/runs/application/run_orchestrator.dart';
@@ -354,6 +358,257 @@ void main() {
       expect(built, 1);
     },
   );
+
+  testWidgets('GivenTheRunForm_WhenDrawn_ThenItsBarIsASectionBarOf36Pixels', (
+    tester,
+  ) async {
+    await _pump(tester, _controller());
+
+    final bar = find.ancestor(
+      of: find.text('Start workflow run'),
+      matching: find.byType(MaestroSectionBar),
+    );
+    expect(bar, findsOneWidget);
+    expect(tester.getSize(bar).height, 36);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenInterruptedRunsInThe${brightness.name}Theme_WhenOffered_ThenEachIsAnEvenBoxWithItsTonesIcon',
+      (tester) async {
+        final theme = maestroTheme(brightness);
+        final info = theme.extension<BifrostColors>()!.info;
+        await _pump(
+          tester,
+          _controller(offers: <RunRecoveryOffer>[_offer('a'), _offer('b')]),
+          theme: theme,
+        );
+
+        final boxes = <Rect>[];
+        for (final id in <String>['a', 'b']) {
+          final words = find.text('Interrupted run $id');
+          final feedback = find.ancestor(
+            of: words,
+            matching: find.byType(MaestroFeedback),
+          );
+          expect(feedback, findsOneWidget);
+          expect(
+            tester.widget<MaestroFeedback>(feedback).tone,
+            BifrostTone.info,
+          );
+          expect(
+            find.descendant(
+              of: feedback,
+              matching: find.widgetWithText(OutlinedButton, 'Rerun step fresh'),
+            ),
+            findsOneWidget,
+          );
+          final box = find
+              .ancestor(of: feedback, matching: find.byType(DecoratedBox))
+              .first;
+          boxes.add(tester.getRect(box));
+          final look =
+              tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+          expect(look.color, isNull, reason: 'the page shows through');
+          expect(look.border, Border.all(color: info));
+          expect(look.borderRadius, BorderRadius.circular(BifrostRadius.field));
+          final spans = _spansOf(tester, words);
+          expect(spans.map((span) => span.$1), <String>[
+            'Interrupted run ',
+            id,
+          ]);
+          expect(spans.last.$2.fontFamily, BifrostTextStyles.mono.fontFamily);
+          expect(
+            spans.first.$2.fontFamily,
+            isNot(BifrostTextStyles.mono.fontFamily),
+          );
+        }
+        final top = tester.getBottomLeft(find.byType(Divider).first).dy;
+        expect(boxes.first.top - top, 16);
+        expect(boxes.last.top - boxes.first.bottom, 12);
+        expect(
+          tester.getTopLeft(find.byKey(const Key('run-workflow'))).dy -
+              boxes.last.bottom,
+          12,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenARefusedStart_WhenReported_ThenItIsAnErrorWithItsIconAndAnnounced',
+    (tester) async {
+      await _pump(tester, _controller());
+      await tester.enterText(find.byKey(const Key('run-work-item')), 'UC-06');
+      await tester.tap(find.byKey(const Key('start-run')));
+      await tester.pumpAndSettle();
+
+      final words = find.textContaining('Source has uncommitted changes.');
+      final feedback = find.ancestor(
+        of: words,
+        matching: find.byType(MaestroFeedback),
+      );
+      expect(feedback, findsOneWidget);
+      expect(tester.widget<MaestroFeedback>(feedback).tone, BifrostTone.error);
+      expect(tester.getSemantics(words).flagsCollection.isLiveRegion, isTrue);
+    },
+  );
+
+  testWidgets(
+    'GivenAStartedRun_WhenListed_ThenItsStatusHasAnIconAndItsIdentifiersAreMono',
+    (tester) async {
+      final completion = Completer<void>();
+      final theme = maestroTheme(Brightness.light);
+      await _pump(
+        tester,
+        _controller(
+          result: const RunStartAccepted(
+            runId: 'run-9',
+            branchName: 'feature/run-9',
+            worktreePath: '/worktrees/run-9',
+          ),
+          execute: (_) => completion.future,
+        ),
+        theme: theme,
+      );
+      await tester.enterText(find.byKey(const Key('run-work-item')), 'UC-06');
+      await tester.tap(find.byKey(const Key('start-run')));
+      await tester.pump();
+
+      final title = find.text('Run run-9 · running');
+      final icon = find.descendant(
+        of: find.ancestor(of: title, matching: find.byType(ListTile)),
+        matching: find.byType(Icon),
+      );
+      expect(icon, findsOneWidget);
+      expect(
+        tester.widget<Icon>(icon).color,
+        theme.extension<BifrostColors>()!.text,
+      );
+      final mono = BifrostTextStyles.mono.fontFamily;
+      expect(
+        <(String, bool)>[
+          for (final (text, style) in _spansOf(tester, title))
+            (text, style.fontFamily == mono),
+        ],
+        <(String, bool)>[
+          ('Run ', false),
+          ('run-9', true),
+          (' · running', false),
+        ],
+      );
+      for (final text in <String>['feature/run-9', '/worktrees/run-9']) {
+        final line = find.widgetWithText(SelectableText, text);
+        expect(
+          tester.widget<SelectableText>(line).style?.fontFamily,
+          mono,
+          reason: text,
+        );
+        expect(
+          tester.getTopLeft(find.text(text)).dx,
+          tester.getTopLeft(title).dx,
+          reason: '$text stands under the title',
+        );
+      }
+      completion.complete();
+      await tester.pump();
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenALongWorkflowNameAndTextAt${scale}TimesItsSize_WhenTheFormIsInTheSmallestPane_ThenNothingOverflows',
+      (tester) async {
+        // The pane of a project's page in the smallest window, 900 wide.
+        tester.view.physicalSize = const Size(564, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(
+          tester,
+          _controller(
+            offers: <RunRecoveryOffer>[_offer('interrupted-run')],
+            workflow: _workflow(
+              name: 'Delivery with a review by two people and a release',
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  RunStartController controller, {
+  ThemeData? theme,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme ?? maestroTheme(Brightness.light),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: RunStartPanel(createController: () => controller),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+RunStartController _controller({
+  List<RunRecoveryOffer> offers = const <RunRecoveryOffer>[],
+  WorkflowDefinition? workflow,
+  RunStartResult result = const RunStartRejected(
+    code: 'run.git.dirty',
+    message: 'Source has uncommitted changes.',
+    remediation: 'Commit or explicitly discard them, then retry.',
+  ),
+  Future<void> Function(String runId)? execute,
+}) => RunStartController(
+  actorId: 'actor-1',
+  project: _project(),
+  loadWorkflows: () async => <WorkflowDefinition>[workflow ?? _workflow()],
+  starter: (_) async => result,
+  execute: execute ?? (_) async {},
+  events: RunSummaryEvents(),
+  statusFor: (_) async => null,
+  recoveryOffers: offers,
+  selectRecovery: (_, _) async => throw StateError('stale'),
+);
+
+RunRecoveryOffer _offer(String runId) => RunRecoveryOffer(
+  runId: runId,
+  projectId: 'project-1',
+  interruptedAttemptId: 'attempt-$runId',
+  evidenceUpdatedAt: DateTime.utc(2026, 8, 6, 13),
+  actions: RecoveryAction.values.toSet(),
+);
+
+/// The pieces of [text], each with the style it is drawn in.
+List<(String, TextStyle)> _spansOf(WidgetTester tester, Finder text) {
+  final pieces = <(String, TextStyle)>[];
+  void visit(InlineSpan span, TextStyle inherited) {
+    if (span is! TextSpan) return;
+    final style = inherited.merge(span.style);
+    if (span.text case final words?) pieces.add((words, style));
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      visit(child, style);
+    }
+  }
+
+  visit(
+    tester
+        .widget<RichText>(
+          find.descendant(of: text, matching: find.byType(RichText)).first,
+        )
+        .text,
+    const TextStyle(),
+  );
+  return pieces;
 }
 
 /// Mirrors a workspace that rebuilds its children on unrelated state changes.
@@ -383,11 +638,11 @@ ProjectRecord _project() => ProjectRecord(
   deletedAt: null,
 );
 
-WorkflowDefinition _workflow() => WorkflowDefinition(
+WorkflowDefinition _workflow({String name = 'Delivery'}) => WorkflowDefinition(
   id: 'workflow-1',
   revision: 1,
   kind: WorkflowKind.reusable,
-  name: 'Delivery',
+  name: name,
   unitType: WorkItemType.useCase,
   supervisedDelivery: true,
   createdAt: DateTime.utc(2026, 8, 6),

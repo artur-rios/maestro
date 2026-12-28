@@ -1,3 +1,4 @@
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Maestro's own measures and its frame's colours, beside Bifrost's.
@@ -62,8 +63,16 @@ final class MaestroThemeTokens extends ThemeExtension<MaestroThemeTokens> {
   final Color success;
   final Color destructive;
 
-  static MaestroThemeTokens of(BuildContext context) =>
-      Theme.of(context).extension<MaestroThemeTokens>()!;
+  /// The tokens of the [maestroTheme] above [context].
+  ///
+  /// Under another theme (a widget test that pumps one panel in a bare
+  /// `MaterialApp`) they are Maestro's of the ambient brightness, as
+  /// `BifrostColors.of` gives Bifrost's colours there.
+  static MaestroThemeTokens of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<MaestroThemeTokens>() ??
+        maestroTheme(theme.brightness).extension<MaestroThemeTokens>()!;
+  }
 
   @override
   MaestroThemeTokens copyWith({
