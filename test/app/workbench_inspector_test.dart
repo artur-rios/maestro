@@ -1,4 +1,6 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,6 +117,79 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}ThemeAndEachStatus_WhenInspectorBuilt_ThenAStateIsToldByItsIconAndANeutralValueHasNone',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: maestroTheme(brightness),
+              home: Scaffold(
+                body: SizedBox(
+                  width: 320,
+                  child: WorkbenchInspector(
+                    snapshot: WorkbenchInspectorSnapshot(
+                      title: 'Details',
+                      emptyMessage: null,
+                      sections: <WorkbenchInspectorSection>[
+                        WorkbenchInspectorSection(
+                          label: 'States',
+                          fields: <WorkbenchInspectorField>[
+                            for (final status
+                                in WorkbenchInspectorStatus.values)
+                              WorkbenchInspectorField(
+                                label: 'Field ${status.name}',
+                                value: 'value ${status.name}',
+                                status: status,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final colors = BifrostColors.of(
+            tester.element(find.byType(WorkbenchInspector)),
+          );
+
+          for (final (status, tone) in <(String, BifrostTone)>[
+            ('success', BifrostTone.success),
+            ('warning', BifrostTone.warning),
+            ('error', BifrostTone.error),
+          ]) {
+            final icon = find.byIcon(tone.icon);
+            expect(icon, findsOneWidget, reason: status);
+            expect(tester.widget<Icon>(icon).color, tone.colorIn(colors));
+            final value = tester.getRect(find.text('value $status'));
+            final drawn = tester.getRect(icon);
+            expect(drawn.right, lessThan(value.left), reason: status);
+            expect(
+              drawn.center.dy,
+              closeTo(value.top + BifrostTypeScale.small.height / 2, 0.5),
+              reason: '$status: on the words\' first line',
+            );
+            expect(
+              find.bySemanticsLabel('Field $status: value $status'),
+              findsOneWidget,
+            );
+          }
+          expect(find.byType(Icon), findsNWidgets(3));
+          expect(
+            find.bySemanticsLabel('Field neutral: value neutral'),
+            findsOneWidget,
+          );
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+  }
 }
 
 Widget _host(Widget child) => MaterialApp(

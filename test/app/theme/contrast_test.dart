@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
@@ -19,6 +20,8 @@ typedef _Pair = ({
 
 MaestroThemeTokens _tokens(ThemeData theme) =>
     theme.extension<MaestroThemeTokens>()!;
+
+BifrostColors _bifrost(ThemeData theme) => theme.extension<BifrostColors>()!;
 
 /// The surfaces of the frame a word or an icon sits on, and where.
 final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
@@ -41,12 +44,13 @@ final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
   ),
   (
     'workspaceSurface',
-    'the workspace: every destination, its toolbar, its forms and errors',
+    "the workspace: every destination, its toolbar's title and buttons, its "
+        'forms and errors',
     (theme) => _tokens(theme).workspaceSurface,
   ),
   (
     'inspectorSurface',
-    "the inspector: its title, its labels, its values' states",
+    'the inspector: its title, its labels, its values',
     (theme) => _tokens(theme).inspectorSurface,
   ),
 ];
@@ -79,29 +83,29 @@ final List<_Pair> _pairs = [
     ),
   ],
   (
-    name: 'primary on inspectorSurface',
+    name: 'success on inspectorSurface',
     where:
-        'a value in a good state in the inspector (a ready foundation, a '
-        'succeeded run)',
-    foreground: (theme) => theme.colorScheme.primary,
+        'the icon of a value in a good state in the inspector (a ready '
+        'foundation, a succeeded run)',
+    foreground: (theme) => _bifrost(theme).success,
     background: (theme) => _tokens(theme).inspectorSurface,
-    minimum: textContrast,
+    minimum: iconContrast,
   ),
   (
-    name: 'tertiary on inspectorSurface',
+    name: 'warning on inspectorSurface',
     where:
-        'a value in a warning state in the inspector (a degraded '
-        'foundation, a pending delivery, a blocked workflow)',
-    foreground: (theme) => theme.colorScheme.tertiary,
+        'the icon of a value in a warning state in the inspector (a '
+        'degraded foundation, a pending delivery, a blocked workflow)',
+    foreground: (theme) => _bifrost(theme).warning,
     background: (theme) => _tokens(theme).inspectorSurface,
-    minimum: textContrast,
+    minimum: iconContrast,
   ),
   (
     name: 'error on inspectorSurface',
-    where: 'a value in an error state in the inspector',
-    foreground: (theme) => theme.colorScheme.error,
+    where: 'the icon of a value in an error state in the inspector',
+    foreground: (theme) => _bifrost(theme).error,
     background: (theme) => _tokens(theme).inspectorSurface,
-    minimum: textContrast,
+    minimum: iconContrast,
   ),
   (
     name: 'error on workspaceSurface',
