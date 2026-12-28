@@ -74,7 +74,9 @@ Three tests in `test/app/theme/` hold the rule, and `flutter test test/app/theme
 - `no_color_literal_test.dart` fails when a file outside the theme names or derives a colour. Take the colour from the
   theme; if it is a new one of Maestro's own, name it in a theme file.
 - `one_rule_test.dart` fails when a file outside the theme restyles a widget: a `styleFrom`, a `TextStyle`, a component
-  theme, a typed radius. Use the theme's style or one of the pieces above.
+  theme, a style's `WidgetStateProperty`, a typed radius, a typed `fontSize`, `letterSpacing` or `wordSpacing`. Use the
+  theme's style or one of the pieces above. A `copyWith` that only gives a style of the theme another of the theme's
+  colours is fine.
 - `contrast_test.dart` measures each pair of colours Maestro puts together itself, in both themes: 4.5:1 for text, 3:1
   for an icon or a control's edge. It measures only the pairs in its `_pairs` list, so add a new pair there. If a pair
   falls short, choose other colours of the theme.

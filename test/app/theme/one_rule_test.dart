@@ -61,6 +61,20 @@ void main() {
     // `'monospace'`, `'MesloLGM Nerd Font'`: mono text is
     // BifrostTextStyles.mono, the terminal's font its theme's.
     'a font family named by hand': RegExp(r'\bfontFamily\s*:'),
+    // `copyWith(fontSize: 11)`: a size is one of the text theme's styles. Not
+    // `copyWith(height:`: `height:` is also what a SizedBox and a Divider
+    // take, so a pattern cannot tell a line's height from a box's, and the
+    // status strip sets its lines as high as their letters to fit its 24 px.
+    'a text size typed by hand': RegExp(r'\bfontSize\s*:'),
+    'a letter or word spacing typed by hand': RegExp(
+      r'\b(?:letter|word)Spacing\s*:',
+    ),
+    // `SomeButtonTheme.of(context).style?.copyWith(padding:
+    // WidgetStatePropertyAll(…))`: a component's style changed where it is
+    // used. Not `WidgetState`: a theme's own property is resolved with it.
+    "a component style's property built by hand": RegExp(
+      r'\bWidgetStateProperty\w*',
+    ),
     'a density typed by hand': RegExp(r'\bVisualDensity\b|\bvisualDensity\s*:'),
     // `OutlineInputBorder(`, `InputBorder.none`, a field's own borders.
     'an input border built by hand': RegExp(
@@ -90,6 +104,7 @@ void main() {
           'in the field radius, with the focus ring inside them '
           '(IconButtonTheme, TextButtonTheme and the one ButtonStyle), the '
           "strips' primary action at the same 36 px (FilledButtonTheme), the "
+          'properties of those styles (WidgetStateProperty), the '
           "size and colour of their menus' buttons (PopupMenuTheme), the "
           "navigator's compact rows (ListTileTheme) and the dialogs' "
           '440 px cap (DialogTheme, Decision 8), given once here',
@@ -98,6 +113,7 @@ void main() {
         'a component theme overridden for a subtree': 6,
         'a ThemeData built by hand': 3,
         'a ButtonStyle built by hand': 1,
+        "a component style's property built by hand": 10,
       },
     ),
     'lib/features/terminal/presentation/workbench_terminal_dock.dart': (
@@ -275,6 +291,12 @@ void main() {
         'borderRadius: .circular(4),',
         'borderRadius: .all(.circular(4)),',
         'BorderRadius.all(Radius.elliptical(4, 2))',
+        'style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),',
+        'style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 0.4),',
+        'style: theme.textTheme.bodySmall?.copyWith(wordSpacing: 2),',
+        'style: FilledButtonTheme.of(context).style?.copyWith(\n'
+            '  minimumSize: WidgetStatePropertyAll<Size>(size),\n)',
+        'overlayColor: WidgetStateProperty.resolveWith((states) => c),',
       ];
 
       expect(
@@ -311,6 +333,12 @@ void main() {
         'alignment: .center,',
         'border: Border(top: BorderSide(color: c)),',
         'const InputDecoration(labelText: x)',
+        // Near misses: a style's size read, a line set as high as its
+        // letters, a theme's own property resolved.
+        'textScaler.scale(style.fontSize ?? _iconSize)',
+        'theme.textTheme.bodySmall?.copyWith(color: c, height: 1)',
+        'final states = <WidgetState>{if (!enabled) WidgetState.disabled};',
+        'style?.foregroundColor?.resolve(states)',
       ];
 
       expect(
