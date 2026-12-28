@@ -1,6 +1,8 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maestro/app/maestro_form_spacing.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -197,11 +199,13 @@ final class _ProjectWorkspacePageState
     final state = ref.watch(projectControllerProvider);
     _resetProjectPaneWhenSelectionChanges(state.selected?.record.id);
     _publishWorkspaceLabel(_workspaceLabel(state));
-    final sidebar = _WorkbenchSidebar(
-      state: state,
-      destination: _destination,
-      onDestinationSelected: _selectDestination,
-      onProjectSelected: _selectProject,
+    final sidebar = MaestroCompactRows(
+      child: _WorkbenchSidebar(
+        state: state,
+        destination: _destination,
+        onDestinationSelected: _selectDestination,
+        onProjectSelected: _selectProject,
+      ),
     );
     final projectContent = _ProjectWorkspaceMain(
       actorId: widget.actorId,
@@ -464,45 +468,22 @@ final class _ProjectWorkbench extends StatelessWidget {
     final tokens = MaestroThemeTokens.of(context);
     return Scaffold(
       key: scaffoldKey,
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                FocusTraversalOrder(
-                  order: _navigatorFocusOrder,
-                  child: SizedBox(
-                    key: const Key('workbench-navigator'),
-                    width: tokens.navigatorWidth,
-                    child: navigator,
-                  ),
-                ),
-                Expanded(child: _workspaceRegion(context, canInspect: false)),
-                FocusTraversalOrder(
-                  order: _inspectorFocusOrder,
-                  child: SizedBox(
-                    key: const Key('workbench-inspector'),
-                    width: tokens.inspectorWidth,
-                    child: _WorkbenchInspectorSurface(
-                      snapshot: inspectorSnapshot,
-                    ),
-                  ),
-                ),
-              ],
+      backgroundColor: BifrostColors.of(context).ground,
+      body: _panes(<Widget>[
+        _navigatorPane(context),
+        Expanded(child: _workspaceRegion(context, canInspect: false)),
+        FocusTraversalOrder(
+          order: _inspectorFocusOrder,
+          child: SizedBox(
+            key: const Key('workbench-inspector'),
+            width: tokens.inspectorWidth,
+            child: MaestroPane(
+              child: _WorkbenchInspectorSurface(snapshot: inspectorSnapshot),
             ),
           ),
-          FocusTraversalOrder(
-            order: _statusFocusOrder,
-            child: WorkbenchStatusBar(
-              key: const Key('workbench-status-bar'),
-              projectName: projectName,
-              projectStatus: projectStatus,
-              terminalShortcut: 'Ctrl+` Terminal',
-              trailing: statusTrailing,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ]),
+      bottomNavigationBar: _statusStrip(),
     );
   }
 
@@ -511,6 +492,7 @@ final class _ProjectWorkbench extends StatelessWidget {
     final isNarrow = !showNavigator;
     return Scaffold(
       key: scaffoldKey,
+      backgroundColor: BifrostColors.of(context).ground,
       drawer: isNarrow && destination == _WorkbenchDestination.tasks
           ? Drawer(child: navigator)
           : null,
@@ -522,68 +504,86 @@ final class _ProjectWorkbench extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: isNarrow
-          ? FocusTraversalOrder(
-              order: _navigatorFocusOrder,
-              child: NavigationBar(
-                selectedIndex: destination.index,
-                onDestinationSelected: (index) =>
-                    onDestinationSelected(_WorkbenchDestination.values[index]),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.folder_outlined),
-                    label: 'Tasks',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.account_tree_outlined),
-                    label: 'Automations',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.monitor_heart_outlined),
-                    label: 'Health',
-                  ),
-                ],
-              ),
-            )
-          : null,
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Row(
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                if (showNavigator)
-                  FocusTraversalOrder(
-                    order: _navigatorFocusOrder,
-                    child: SizedBox(
-                      key: const Key('workbench-navigator'),
-                      width: tokens.navigatorWidth,
-                      child: navigator,
+                _statusStrip(),
+                FocusTraversalOrder(
+                  order: _navigatorFocusOrder,
+                  child: NavigationBar(
+                    selectedIndex: destination.index,
+                    onDestinationSelected: (index) => onDestinationSelected(
+                      _WorkbenchDestination.values[index],
                     ),
-                  ),
-                Expanded(
-                  child: _workspaceRegion(
-                    context,
-                    canInspect: true,
-                    canOpenNavigator:
-                        isNarrow && destination == _WorkbenchDestination.tasks,
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.folder_outlined),
+                        label: 'Tasks',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.account_tree_outlined),
+                        label: 'Automations',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.monitor_heart_outlined),
+                        label: 'Health',
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
+            )
+          : _statusStrip(),
+      body: _panes(<Widget>[
+        if (showNavigator) _navigatorPane(context),
+        Expanded(
+          child: _workspaceRegion(
+            context,
+            canInspect: true,
+            canOpenNavigator:
+                isNarrow && destination == _WorkbenchDestination.tasks,
           ),
-          FocusTraversalOrder(
-            order: _statusFocusOrder,
-            child: WorkbenchStatusBar(
-              key: const Key('workbench-status-bar'),
-              projectName: projectName,
-              projectStatus: projectStatus,
-              terminalShortcut: 'Ctrl+` Terminal',
-              trailing: statusTrailing,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
+
+  /// The panes side by side on the ground, Bifrost's panel gap between them
+  /// and at the window's sides.
+  ///
+  /// There is no gap above and below: the title bar and the status strip are
+  /// ground themselves, and in the smallest window with the terminal open
+  /// the workflow editor needs all the height between them.
+  Widget _panes(List<Widget> panes) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: BifrostSizes.panelGap),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BifrostSizes.panelGap,
+      children: panes,
+    ),
+  );
+
+  Widget _navigatorPane(BuildContext context) => FocusTraversalOrder(
+    order: _navigatorFocusOrder,
+    child: SizedBox(
+      key: const Key('workbench-navigator'),
+      width: MaestroThemeTokens.of(context).navigatorWidth,
+      child: MaestroPane(child: navigator),
+    ),
+  );
+
+  /// The status strip, in the `Scaffold`'s bottom slot, above which a snack
+  /// bar floats.
+  Widget _statusStrip() => FocusTraversalOrder(
+    order: _statusFocusOrder,
+    child: WorkbenchStatusBar(
+      key: const Key('workbench-status-bar'),
+      projectName: projectName,
+      projectStatus: projectStatus,
+      terminalShortcut: 'Ctrl+` Terminal',
+      trailing: statusTrailing,
+    ),
+  );
 
   Widget _workspaceRegion(
     BuildContext context, {
@@ -631,65 +631,50 @@ final class _WorkbenchWorkspace extends StatelessWidget {
         destination == _WorkbenchDestination.tasks && projectName != null
         ? '$destinationLabel · $projectName'
         : '$destinationLabel workspace';
-    return Material(
-      key: const Key('workbench-workspace'),
-      color: tokens.workspaceSurface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: tokens.subtleBorder),
-            right: BorderSide(color: tokens.subtleBorder),
-          ),
-        ),
+    return MaestroPane(
+      child: Material(
+        key: const Key('workbench-workspace'),
+        color: tokens.workspaceSurface,
         child: Column(
           children: <Widget>[
-            SizedBox(
-              height: tokens.toolbarHeight,
-              child: Row(
+            MaestroSectionBar(
+              title: Row(
                 children: <Widget>[
-                  if (canOpenNavigator)
+                  if (canOpenNavigator) ...<Widget>[
                     FocusTraversalOrder(
                       order: _navigatorFocusOrder,
                       child: Semantics(
                         label: 'Show project navigator',
                         button: true,
-                        child: IconButton(
+                        child: MaestroStripButton(
                           tooltip: 'Show project navigator',
                           onPressed: onShowNavigator,
-                          icon: const Icon(Icons.menu, size: 18),
+                          icon: Icons.menu,
                         ),
                       ),
                     ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      contextLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                  ),
-                  if (canInspect)
-                    FocusTraversalOrder(
-                      order: _inspectorFocusOrder,
-                      child: Semantics(
-                        label: 'Show context inspector',
-                        button: true,
-                        child: IconButton(
-                          tooltip: 'Show context inspector',
-                          onPressed: onShowInspector,
-                          icon: const Icon(
-                            Icons.view_sidebar_outlined,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 4),
+                    const SizedBox(width: BifrostSpace.s8),
+                  ],
+                  Expanded(child: Text(contextLabel)),
                 ],
               ),
+              actions: <Widget>[
+                if (canInspect)
+                  FocusTraversalOrder(
+                    order: _inspectorFocusOrder,
+                    child: Semantics(
+                      label: 'Show context inspector',
+                      button: true,
+                      child: MaestroStripButton(
+                        tooltip: 'Show context inspector',
+                        onPressed: onShowInspector,
+                        icon: Icons.view_sidebar_outlined,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            Divider(height: 1, color: tokens.subtleBorder),
+            const Divider(),
             Expanded(
               child: FocusTraversalOrder(
                 order: _workspaceFocusOrder,
@@ -885,8 +870,6 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                   else
                     for (final project in projects)
                       ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
                         selected:
                             widget.state.selected?.record.id ==
                             project.record.id,
@@ -920,8 +903,6 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                   else
                     for (final project in deletedProjects)
                       ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
                         title: Text(project.name),
                         subtitle: const Text('Maestro metadata retained'),
                         trailing: Wrap(
@@ -992,8 +973,6 @@ final class _WorkbenchDestinationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
       selected: selected,
       leading: Icon(icon),
       title: Text(label),
@@ -1237,7 +1216,9 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = state.selected!;
     return ListView(
-      padding: const EdgeInsets.all(24),
+      // The pane is a panel gap in from its neighbour, so its content is as
+      // far from that as it was when the panes touched.
+      padding: const EdgeInsets.all(BifrostSpace.s16),
       children: <Widget>[
         Text(
           selected.record.name,

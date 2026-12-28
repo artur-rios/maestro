@@ -173,10 +173,8 @@ void main() {
     // Task 6: the workspace and the project tools.
     'lib/features/projects/presentation/project_workspace_page.dart': (
       task: 6,
-      what:
-          "the navigator rows' and actions' VisualDensity.compact (Task 3's "
-          "frame piece), the lifecycle messages' radius",
-      counts: {'a density typed by hand': 6, 'a radius typed by hand': 2},
+      what: "the lifecycle and error messages' radius",
+      counts: {'a radius typed by hand': 2},
     ),
     // Task 7: run start, active runs, delivery.
     'lib/features/runs/presentation/run_start_panel.dart': (

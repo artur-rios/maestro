@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
+import 'package:maestro/app/maestro_window_chrome.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
 import 'package:maestro/core/errors/result.dart';
@@ -30,6 +32,7 @@ import 'package:maestro/features/terminal/presentation/workbench_terminal_dock.d
 import 'package:maestro/features/terminal/presentation/workbench_terminal_manager.dart';
 import 'package:maestro/features/workflows/application/workflow_design_service.dart';
 import 'package:maestro/features/workflows/domain/workflow_models.dart';
+import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
@@ -1735,7 +1738,453 @@ void main() {
       expect(find.bySemanticsLabel('Restore Demo'), findsOneWidget);
     },
   );
+
+  for (final size in const <Size>[
+    Size(900, 640),
+    Size(980, 900),
+    Size(1500, 900),
+  ]) {
+    testWidgets(
+      'GivenTheWindowAt${size.width.toInt()}By${size.height.toInt()}_WhenTheWorkbenchIsShown_ThenItsPanesFloatOnTheGround',
+      (tester) async {
+        _useWindow(tester, size);
+        await tester.pumpWidget(_app(windowed: true));
+        await tester.pumpAndSettle();
+        const gap = BifrostSizes.panelGap;
+        final titleBar = tester.getRect(
+          find.byKey(const Key('maestro-title-bar')),
+        );
+        final strip = tester.getRect(
+          find.byKey(const Key('workbench-status-bar')),
+        );
+        final navigator = tester.getRect(
+          find.byKey(const Key('workbench-navigator')),
+        );
+        final workspace = tester.getRect(
+          find.byKey(const Key('workbench-workspace')),
+        );
+        final inspector = find.byKey(const Key('workbench-inspector'));
+        final wide = size.width >= 1200;
+
+        expect(gap, 8);
+        expect(titleBar, Rect.fromLTWH(0, 0, size.width, 36));
+        expect(strip, Rect.fromLTWH(0, size.height - 24, size.width, 24));
+        expect(navigator.left, gap);
+        expect(navigator.width, 280);
+        expect(workspace.left, navigator.right + gap);
+        expect(inspector, wide ? findsOneWidget : findsNothing);
+        if (wide) {
+          final pane = tester.getRect(inspector);
+          expect(pane.left, workspace.right + gap);
+          expect(pane.width, 320);
+          expect(pane.right, size.width - gap);
+        } else {
+          expect(workspace.right, size.width - gap);
+        }
+        for (final pane in <Rect>[
+          navigator,
+          workspace,
+          if (wide) tester.getRect(inspector),
+        ]) {
+          expect(pane.top, titleBar.bottom);
+          expect(pane.bottom, strip.top);
+        }
+
+        final colors = BifrostColors.of(
+          tester.element(find.byKey(const Key('workbench-workspace'))),
+        );
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          colors.ground,
+        );
+        final panes = find.byType(BifrostPanel);
+        expect(panes, findsNWidgets(wide ? 3 : 2));
+        for (final key in <String>[
+          'workbench-sidebar',
+          'workbench-workspace',
+          if (wide) 'workbench-inspector-surface',
+        ]) {
+          expect(
+            find.ancestor(of: find.byKey(Key(key)), matching: panes),
+            findsOneWidget,
+            reason: key,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenTheMinimumWindowAndTextAt${scale}TimesItsSize_WhenARunGoesAndTheTerminalIsOpen_ThenNothingOverflowsAndTheWorkspaceKeepsItsRoom',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final repository = _Repository()..records.add(_record());
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            repository: repository,
+            terminalBuilder: _WorkbenchTerminalProbe().build,
+            runStartBuilder: (_, _, _) => const SizedBox(height: 40),
+            runObservationBuilder: (_, _, _) => const Column(
+              children: <Widget>[
+                Text('Build, in progress'),
+                LinearProgressIndicator(value: 0.4),
+                SizedBox(height: 600),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+        await _toggleTerminalShortcut(tester);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        for (final action in <Finder>[
+          find.byTooltip('Show context inspector'),
+          find.byTooltip('New terminal'),
+          find.byTooltip('Kill active terminal'),
+          find.byTooltip('Collapse terminal dock'),
+        ]) {
+          _expectContainedAndHitTestable(tester, action);
+        }
+        expect(
+          tester.getSize(find.byTooltip('Show context inspector')),
+          const Size.square(36),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('workbench-status-bar'))).height,
+          24,
+        );
+
+        // What the released app gave the workspace: the window less the
+        // title bar (36), the toolbar and its line (37) and the status strip
+        // (24). The project's page had that less the terminal (300) and
+        // 24 px of padding above and below.
+        expect(
+          tester.getSize(find.byKey(const Key('workbench-main-pane'))).height,
+          greaterThanOrEqualTo(640 - 36 - 37 - 24),
+        );
+        final page = tester.widget<ListView>(_workspacePage());
+        final room =
+            tester.getSize(_workspacePage()).height -
+            page.padding!.resolve(TextDirection.ltr).vertical;
+        expect(room, greaterThanOrEqualTo(640 - 36 - 37 - 300 - 24 - 48));
+      },
+    );
+  }
+
+  for (final (chosen, system) in const <(ThemeMode, Brightness)>[
+    (ThemeMode.dark, Brightness.light),
+    (ThemeMode.light, Brightness.dark),
+  ]) {
+    testWidgets(
+      'GivenThe${chosen.name}ThemeChosenOnA${system.name}System_WhenTheWorkbenchIsUsed_ThenEverySurfaceFollowsTheChoice',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = system;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        _useWindow(tester, const Size(1500, 900));
+        final colors = maestroTheme(
+          chosen == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        ).extension<BifrostColors>()!;
+        final repository = _Repository()..records.add(_record());
+        await tester.pumpWidget(
+          _app(themeMode: chosen, windowed: true, repository: repository),
+        );
+        await tester.pumpAndSettle();
+
+        // The window at 1500: the ground and the three panes.
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          colors.ground,
+        );
+        expect(
+          _colourOf(tester, const Key('maestro-title-bar')),
+          colors.ground,
+        );
+        for (final key in <String>[
+          'workbench-sidebar',
+          'workbench-workspace',
+          'workbench-inspector-surface',
+        ]) {
+          expect(
+            tester.widget<Material>(find.byKey(Key(key))).color,
+            colors.background,
+            reason: key,
+          );
+        }
+
+        // A menu and the snack bar.
+        final theme = Theme.of(
+          tester.element(find.byKey(const Key('workbench-workspace'))),
+        );
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Project lifecycle actions'));
+        await tester.pumpAndSettle();
+        final menu = find.ancestor(
+          of: find.text('Move to Deleted'),
+          matching: find.byType(Material),
+        );
+        expect(
+          tester
+              .widgetList<Material>(menu)
+              .where((material) => material.type == MaterialType.card)
+              .map((material) => material.color),
+          contains(theme.popupMenuTheme.color),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        ScaffoldMessenger.of(
+          tester.element(find.byKey(const Key('workbench-workspace'))),
+        ).showSnackBar(const SnackBar(content: Text('A notice')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Material>(
+                find
+                    .ancestor(
+                      of: find.text('A notice'),
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .color,
+          colors.inverse,
+        );
+
+        // The two drawers, each in the window that has it.
+        tester.view.physicalSize = const Size(600, 900);
+        await tester.pumpAndSettle();
+        for (final (opener, key) in <(String, Finder)>[
+          (
+            'Show project navigator',
+            find.byKey(const Key('workbench-sidebar')),
+          ),
+          (
+            'Show context inspector',
+            find.bySemanticsLabel('Context inspector drawer'),
+          ),
+        ]) {
+          await tester.tap(find.bySemanticsLabel(opener));
+          await tester.pumpAndSettle();
+          final drawer = find.byType(Drawer);
+          expect(key, findsOneWidget, reason: opener);
+          expect(
+            tester
+                .widgetList<Material>(
+                  find.descendant(of: drawer, matching: find.byType(Material)),
+                )
+                .where((material) => material.type == MaterialType.canvas)
+                .map((material) => material.color)
+                .toSet(),
+            {colors.background},
+            reason: opener,
+          );
+          tester.state<ScaffoldState>(find.byType(Scaffold))
+            ..closeDrawer()
+            ..closeEndDrawer();
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenARunningTerminalAndTheInspectorsDrawerOpen_WhenTheWindowIsDraggedAcrossItsSteps_ThenTheSessionIsKept',
+    (tester) async {
+      _useWindow(tester, const Size(1500, 900));
+      final probe = _WorkbenchTerminalProbe();
+      await tester.pumpWidget(
+        _app(windowed: true, terminalBuilder: probe.build),
+      );
+      await tester.pumpAndSettle();
+      await _toggleTerminalShortcut(tester);
+      await tester.pumpAndSettle();
+      final dock = tester.state(find.byType(WorkbenchTerminalDock));
+      expect(find.byType(TerminalView), findsOneWidget);
+
+      tester.view.physicalSize = const Size(980, 900);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Show context inspector'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Context inspector drawer'), findsOneWidget);
+      for (final width in <double>[1500, 980, 700, 980, 1500]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.state(find.byType(WorkbenchTerminalDock)),
+          same(dock),
+          reason: 'at $width',
+        );
+        expect(find.byType(TerminalView), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'at $width');
+      }
+      expect(probe.createManagerCallCount, 1);
+      expect(probe.openRequests, hasLength(1));
+      expect(probe.sessions.single.closeCallCount, 0);
+
+      await _toggleTerminalShortcut(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(TerminalView), findsNothing);
+      await _toggleTerminalShortcut(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(TerminalView), findsOneWidget);
+      expect(probe.openRequests, hasLength(1));
+    },
+  );
+
+  for (final width in <double>[980, 1500]) {
+    testWidgets(
+      'GivenTheWindowAt${width.toInt()}Pixels_WhenTabbingFromTheTitleBar_ThenTheRegionsFollowInOrder',
+      (tester) async {
+        _useWindow(tester, Size(width, 900));
+        final repository = _Repository()..records.add(_record());
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            repository: repository,
+            terminalBuilder: (_, _, _, _, _) => const TextButton(
+              key: Key('terminal-focus-action'),
+              onPressed: _noop,
+              child: Text('Terminal action'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+
+        final landmarks = <Finder>[
+          find.byTooltip('Close Maestro'),
+          find.bySemanticsLabel('Register project'),
+          find.byTooltip('Project tools'),
+          if (width < 1200) find.bySemanticsLabel('Show context inspector'),
+          find.byKey(const Key('terminal-focus-action')),
+        ];
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.widgetWithIcon(IconButton, Icons.minimize),
+              matching: find.byIcon(Icons.minimize),
+            ),
+          ),
+        ).requestFocus();
+        await tester.pump();
+        final visited = <int>[];
+        for (
+          var press = 0;
+          press < 40 && visited.length < landmarks.length;
+          press++
+        ) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          for (var index = 0; index < landmarks.length; index++) {
+            if (!visited.contains(index) &&
+                _primaryFocusIsWithin(tester, landmarks[index])) {
+              visited.add(index);
+            }
+          }
+        }
+
+        expect(visited, [for (var i = 0; i < landmarks.length; i++) i]);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenTheNavigator_WhenItsRowsAreShown_ThenTheyKeepTheirCompactHeight',
+    (tester) async {
+      _useWindow(tester, const Size(900, 640));
+      final repository = _Repository()..records.add(_record());
+      final validator = _Validator();
+      await tester.pumpWidget(
+        _app(repository: repository, validator: validator),
+      );
+      await tester.pumpAndSettle();
+      final sidebar = find.byKey(const Key('workbench-sidebar'));
+      double rowOf(String title) => tester
+          .getSize(
+            find.descendant(
+              of: sidebar,
+              matching: find.widgetWithText(ListTile, title),
+            ),
+          )
+          .height;
+
+      for (final title in <String>['Tasks', 'Automations', 'Health', 'Demo']) {
+        expect(rowOf(title), 36, reason: title);
+      }
+
+      validator.availability = ProjectAvailability.missing;
+      await tester.tap(find.text('Demo').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: sidebar, matching: find.text('Unavailable')),
+        findsOneWidget,
+      );
+      expect(rowOf('Demo'), 44, reason: 'the released app\'s two-line row');
+    },
+  );
+
+  testWidgets(
+    'GivenTheMinimumWindow_WhenASnackBarIsShown_ThenTheStatusStripStaysInView',
+    (tester) async {
+      _useWindow(tester, const Size(900, 640));
+      await tester.pumpWidget(_app(windowed: true));
+      await tester.pumpAndSettle();
+
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('workbench-workspace'))),
+      ).showSnackBar(const SnackBar(content: Text('A notice')));
+      await tester.pumpAndSettle();
+
+      final strip = tester.getRect(
+        find.byKey(const Key('workbench-status-bar')),
+      );
+      final notice = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('A notice'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(notice.bottom, lessThanOrEqualTo(strip.top));
+    },
+  );
 }
+
+/// A window of [size], put back when the test ends.
+void _useWindow(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// The selected project's own scrolling page.
+Finder _workspacePage() => find
+    .descendant(
+      of: find.byKey(const Key('workbench-main-pane')),
+      matching: find.byType(ListView),
+    )
+    .first;
+
+/// The colour of the first Material at or under [key].
+Color? _colourOf(WidgetTester tester, Key key) => tester
+    .widget<Material>(
+      find
+          .descendant(of: find.byKey(key), matching: find.byType(Material))
+          .first,
+    )
+    .color;
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 12; attempt++) {
@@ -1814,6 +2263,8 @@ Widget _app({
   RunStartWorkspaceBuilder? runStartBuilder,
   RunStartWorkspaceBuilder? runObservationBuilder,
   RunStartWorkspaceBuilder? historyBuilder,
+  ThemeMode themeMode = ThemeMode.light,
+  bool windowed = false,
 }) {
   final repo = repository ?? _Repository();
   final validation = validator ?? _Validator();
@@ -1824,6 +2275,16 @@ Widget _app({
     activeRuns: runs,
     clock: () => DateTime.utc(2026, 8, 6, 12),
     newId: () => 'audit-id',
+  );
+  final page = ProjectWorkspacePage(
+    actorId: 'actor-1',
+    lifecycleService: lifecycle,
+    workflowService: workflowService,
+    terminalBuilder: terminalBuilder,
+    runStartBuilder: runStartBuilder,
+    runObservationBuilder: runObservationBuilder,
+    historyBuilder: historyBuilder,
+    emptyContent: const Center(child: Text('Foundation diagnostics')),
   );
   return ProviderScope(
     overrides: [
@@ -1839,16 +2300,15 @@ Widget _app({
     ],
     child: MaterialApp(
       theme: maestroTheme(Brightness.light),
-      home: ProjectWorkspacePage(
-        actorId: 'actor-1',
-        lifecycleService: lifecycle,
-        workflowService: workflowService,
-        terminalBuilder: terminalBuilder,
-        runStartBuilder: runStartBuilder,
-        runObservationBuilder: runObservationBuilder,
-        historyBuilder: historyBuilder,
-        emptyContent: const Center(child: Text('Foundation diagnostics')),
-      ),
+      darkTheme: maestroTheme(Brightness.dark),
+      themeMode: themeMode,
+      home: windowed
+          ? MaestroWindowChrome(
+              window: const NoopDesktopWindowPort(),
+              title: 'Maestro',
+              child: page,
+            )
+          : page,
     ),
   );
 }
