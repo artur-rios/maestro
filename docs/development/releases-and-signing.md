@@ -157,8 +157,9 @@ dart run tooling/release/verify_release.dart dist
 
 The icon is Maestro's mark from the design system, Bifrost: its `logos/maestro`
 is the source, rendered there by `tools/icons.mjs` into `logos/maestro/dist/`.
-The rendered set came after Bifrost's 0.3.0 release: it is on Bifrost's
-`develop`, not in the tag `0.3.0`.
+The rendered set was added to Bifrost after its 0.3.0 release (commit
+`a0642fd`), so the tag `0.3.0` does not hold it: take it from a Bifrost checkout
+that contains that commit.
 This repository keeps a byte-for-byte copy of each file it ships, and no build
 or CI job needs Bifrost or Node:
 

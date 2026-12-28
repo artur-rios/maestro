@@ -9,9 +9,9 @@
 /// each ([iconSources] says which file goes where; the application does not
 /// fetch them at build time). The table below was generated from that
 /// `dist/`, not from the copies, at the Bifrost commit [iconSetCommit] names,
-/// so the tests show each copy is still Bifrost's file. That commit is on an
-/// unmerged Bifrost branch (`feature/maestro`) and must survive until it is
-/// merged.
+/// so the tests show each copy is still Bifrost's file. The set was added
+/// after Bifrost's 0.3.0 release, by commit `a0642fd`: the tag `0.3.0` does
+/// not hold it.
 ///
 /// When Bifrost renders the set again: copy the files of its
 /// `logos/maestro/dist/` here as [iconSources] maps them, then refresh the

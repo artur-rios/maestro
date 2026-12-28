@@ -111,8 +111,9 @@ Bifrost is pinned to a release tag, the `ref` under `bifrost_ui` in `pubspec.yam
 before and after: a new Bifrost can change the look without failing a test.
 
 The icons are copies of the files Bifrost renders into `logos/maestro/dist/`, pinned by
-`test_support/icon_fingerprints.dart`. That folder came after Bifrost's 0.3.0 release: it is on Bifrost's `develop`,
-not in the tag `0.3.0`. Which file goes where, and how to refresh them, is under *Application icon* in
+`test_support/icon_fingerprints.dart`. That folder was added to Bifrost after its 0.3.0 release (commit `a0642fd`), so
+the tag `0.3.0` does not hold it: take the files from a Bifrost checkout that contains that commit. Which file goes
+where, and how to refresh them, is under *Application icon* in
 [Releases and Signing](docs/development/releases-and-signing.md#application-icon).
 
 ## Developing Google sign-in
