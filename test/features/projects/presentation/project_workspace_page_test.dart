@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/maestro_window_chrome.dart';
@@ -36,6 +37,8 @@ import 'package:maestro/features/workflows/domain/workflow_models.dart';
 import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
+
+import '../../../../test_support/contrast.dart';
 
 void main() {
   testWidgets(
@@ -2329,6 +2332,206 @@ void main() {
     expect((decoration.prefixIcon! as Icon).size, isNull);
     expect(tester.getSize(search).height, BifrostSizes.control);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenAProjectsMenusAreShown_ThenTheirButtonsHaveAnEdgeAndAControlsHeight',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        final repository = _Repository()..records.add(_record());
+        await tester.pumpWidget(
+          _app(
+            repository: repository,
+            themeMode: brightness == Brightness.dark
+                ? ThemeMode.dark
+                : ThemeMode.light,
+            runStartBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo').first);
+        await tester.pumpAndSettle();
+        final surface = BifrostColors.of(
+          tester.element(find.byKey(const Key('workbench-workspace'))),
+        ).background;
+
+        for (final tooltip in <String>[
+          'Project tools',
+          'Project lifecycle actions',
+        ]) {
+          final menu = find.byTooltip(tooltip);
+          expect(tester.getSize(menu).height, BifrostSizes.control);
+          final edge = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(of: menu, matching: find.byType(DecoratedBox)),
+              )
+              .map((box) => box.decoration)
+              .whereType<ShapeDecoration>()
+              .map((decoration) => decoration.shape)
+              .whereType<StadiumBorder>()
+              .single
+              .side;
+          expect(
+            contrastRatio(edge.color, surface),
+            greaterThanOrEqualTo(iconContrast),
+            reason: tooltip,
+          );
+        }
+        // A button's box takes in its tap target, which a menu's has none of.
+        expect(
+          tester.getCenter(find.byTooltip('Project tools')).dy,
+          tester.getCenter(find.widgetWithText(FilledButton, 'Start run')).dy,
+        );
+      },
+    );
+  }
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenAnUnavailableProjectAndTextAt${scale}TimesItsSize_WhenItsPageIsShown_ThenItsStateIsAMessageAndRefreshIsReached',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        _useTextScale(tester, scale);
+        final repository = _Repository()
+          ..records.add(
+            _record(
+              name: 'Customer onboarding portal with regional integrations',
+              folderPath: '/projects/${'a-long-folder-name/' * 6}portal',
+            ),
+          );
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            repository: repository,
+            validator: _Validator()..availability = ProjectAvailability.missing,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Customer onboarding').first);
+        await tester.pumpAndSettle();
+
+        final page = _workspacePage();
+        final path = tester.widget<SelectableText>(
+          find.descendant(of: page, matching: find.byType(SelectableText)),
+        );
+        expect(path.style?.fontFamily, BifrostTextStyles.mono.fontFamily);
+        final message = find.descendant(
+          of: page,
+          matching: find.byType(MaestroFeedback),
+        );
+        Future<void> reveal(Finder finder) => tester.scrollUntilVisible(
+          finder,
+          80,
+          scrollable: find
+              .descendant(of: page, matching: find.byType(Scrollable))
+              .first,
+        );
+        await reveal(message);
+        expect(message, findsOneWidget);
+        expect(
+          tester.widget<MaestroFeedback>(message).tone,
+          BifrostTone.warning,
+        );
+        expect(
+          find.descendant(of: message, matching: find.text('Unavailable')),
+          findsOneWidget,
+        );
+        await reveal(find.text('Refresh'));
+        await tester.pumpAndSettle();
+        _expectContainedAndHitTestable(tester, find.text('Refresh'));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenALifecycleChange_WhenItSucceedsOrFails_ThenItsMessageHasItsTonesIconInsideAnEvenEdge',
+    (tester) async {
+      final repository = _Repository()..records.add(_deletedRecord());
+      final activeRuns = _ActiveRuns()
+        ..runs = const <ActiveProjectRun>[
+          ActiveProjectRun(id: 'run-1', label: 'Release validation'),
+        ];
+      await tester.pumpWidget(
+        _app(repository: repository, activeRuns: activeRuns),
+      );
+      await tester.pumpAndSettle();
+      final feedback = find.byKey(const Key('project-lifecycle-feedback'));
+      void expectTone(BifrostTone tone) {
+        final message = find.descendant(
+          of: feedback,
+          matching: find.byType(MaestroFeedback),
+        );
+        expect(message, findsOneWidget);
+        expect(tester.widget<MaestroFeedback>(message).tone, tone);
+        final border =
+            (tester.widget<DecoratedBox>(feedback).decoration as BoxDecoration)
+                .border!;
+        expect(border.isUniform, isTrue);
+        expect(
+          border.top.color,
+          tone.colorIn(BifrostColors.of(tester.element(feedback))),
+        );
+      }
+
+      await tester.tap(find.bySemanticsLabel('Permanently delete Demo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Permanently delete metadata'));
+      await tester.pumpAndSettle();
+      expectTone(BifrostTone.error);
+
+      await tester.tap(find.bySemanticsLabel('Restore Demo'));
+      await tester.pumpAndSettle();
+      expectTone(BifrostTone.success);
+    },
+  );
+
+  testWidgets(
+    'GivenARefusedRegistration_WhenItsMessageIsShown_ThenItHasTheErrorsIcon',
+    (tester) async {
+      await tester.pumpWidget(_app(picker: const _Picker(r'C:\valid')));
+      await tester.pumpAndSettle();
+      await _register(tester, '  ');
+
+      final message = find.byKey(const Key('project-error-feedback'));
+      expect(message, findsOneWidget);
+      expect(tester.widget<MaestroFeedback>(message).tone, BifrostTone.error);
+      expect(tester.getSemantics(message), isSemantics(isLiveRegion: true));
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenNoProjectSelectedAndTextAt${scale}TimesItsSize_WhenTheTerminalIsOpen_ThenTheEmptyStateIsBifrostsAndItsActionIsReached',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        _useTextScale(tester, scale);
+        await tester.pumpWidget(
+          _app(
+            windowed: true,
+            terminalBuilder: _WorkbenchTerminalProbe().build,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _toggleTerminalShortcut(tester);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final empty = find.byKey(const Key('workbench-empty-state'));
+        expect(
+          find.descendant(of: empty, matching: find.byType(BifrostEmptyState)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: empty, matching: find.byType(Card)),
+          findsNothing,
+        );
+        await tester.ensureVisible(find.text('Add Project'));
+        await tester.pumpAndSettle();
+        _expectContainedAndHitTestable(tester, find.text('Add Project'));
+      },
+    );
+  }
 
   group('the project dialogs', () {
     for (final dialog in _projectDialogs) {

@@ -1,6 +1,7 @@
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
@@ -1125,27 +1126,20 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
         children: <Widget>[
           Expanded(
             child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Text('Select a project from the sidebar to begin.'),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed:
-                            state.status == ProjectWorkspaceStatus.loading
-                            ? null
-                            : () =>
-                                  _ProjectSidebarActions.showRegistrationDialog(
-                                    context,
-                                    ref,
-                                  ),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Project'),
-                      ),
-                    ],
+              // The terminal can leave less room than large text needs.
+              child: SingleChildScrollView(
+                child: BifrostEmptyState(
+                  icon: Icons.folder_outlined,
+                  title: 'Select a project from the sidebar to begin.',
+                  action: FilledButton.icon(
+                    onPressed: state.status == ProjectWorkspaceStatus.loading
+                        ? null
+                        : () => _ProjectSidebarActions.showRegistrationDialog(
+                            context,
+                            ref,
+                          ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Project'),
                   ),
                 ),
               ),
@@ -1156,7 +1150,7 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
               constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
               child: SingleChildScrollView(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
                   child: _ProjectLifecycleMessage(feedback: feedback),
                 ),
               ),
@@ -1166,7 +1160,7 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
               constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
               child: SingleChildScrollView(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
                   child: _ProjectFailureMessage(failure: failure),
                 ),
               ),
@@ -1208,36 +1202,33 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
           selected.record.name,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 8),
-        SelectableText(selected.record.folderPath),
-        const SizedBox(height: 16),
+        const SizedBox(height: BifrostSpace.s8),
+        SelectableText(selected.record.folderPath, style: maestroMono(context)),
+        const SizedBox(height: BifrostSpace.s16),
         LayoutBuilder(
           builder: (context, constraints) {
             final fullWidth = MediaQuery.sizeOf(context).width < 720;
-            final projectTools = _projectToolsAction(
-              context,
-              fullWidth: fullWidth,
-            );
+            final projectTools = _projectToolsAction(fullWidth: fullWidth);
             final startRun = _startRunAction(selected, fullWidth: fullWidth);
             if (fullWidth) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   projectTools,
-                  const SizedBox(height: 8),
+                  const SizedBox(height: BifrostSpace.s8),
                   startRun,
                 ],
               );
             }
             return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: BifrostSpace.s8,
+              runSpacing: BifrostSpace.s8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[projectTools, startRun],
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: BifrostSpace.s16),
         if (pane == _SelectedProjectPane.history) ...<Widget>[
           if (historyBuilder != null)
             historyBuilder!(context, actorId, selected.record),
@@ -1268,30 +1259,43 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                       child: Text('Move to Deleted'),
                     ),
                   ],
-              child: const Chip(
-                avatar: Icon(Icons.more_horiz),
-                label: Text('Project lifecycle actions'),
+              borderRadius: _MenuButtonFace.corners,
+              child: const _MenuButtonFace(
+                icon: Icons.more_horiz,
+                label: 'Project lifecycle actions',
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: BifrostSpace.s16),
           if (!selected.folderActionsEnabled) ...<Widget>[
-            const Text('Unavailable'),
-            Text(selected.remediation),
-            const SizedBox(height: 12),
-            Semantics(
-              label: 'Refresh selected project',
-              button: true,
-              child: OutlinedButton.icon(
-                onPressed: state.status == ProjectWorkspaceStatus.loading
-                    ? null
-                    : () => ref
-                          .read(projectControllerProvider.notifier)
-                          .refreshSelected(),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh'),
+            MaestroFeedback(
+              tone: BifrostTone.warning,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text('Unavailable'),
+                  Text(selected.remediation),
+                ],
               ),
             ),
+            const SizedBox(height: BifrostSpace.s12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                label: 'Refresh selected project',
+                button: true,
+                child: OutlinedButton.icon(
+                  onPressed: state.status == ProjectWorkspaceStatus.loading
+                      ? null
+                      : () => ref
+                            .read(projectControllerProvider.notifier)
+                            .refreshSelected(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Refresh'),
+                ),
+              ),
+            ),
+            const SizedBox(height: BifrostSpace.s16),
           ],
           if (state.failure case final failure?
               when !{
@@ -1301,12 +1305,12 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                 ProjectFailureCategory.notGitRoot,
                 ProjectFailureCategory.folderTransient,
               }.contains(failure.category)) ...<Widget>[
-            const SizedBox(height: 16),
+            const SizedBox(height: BifrostSpace.s16),
             _ProjectFailureMessage(failure: failure),
           ],
           if (state.lifecycleFeedback case final feedback?) ...<Widget>[
-            const SizedBox(height: 16),
-            _ProjectLifecycleMessage(feedback: feedback),
+            const SizedBox(height: BifrostSpace.s16),
+            _compactRunPanel(_ProjectLifecycleMessage(feedback: feedback)),
           ],
           Semantics(
             label: selected.folderActionsEnabled
@@ -1334,7 +1338,7 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
     );
   }
 
-  Widget _projectToolsAction(BuildContext context, {required bool fullWidth}) {
+  Widget _projectToolsAction({required bool fullWidth}) {
     return PopupMenuButton<_SelectedProjectPane>(
       tooltip: 'Project tools',
       enabled: state.status != ProjectWorkspaceStatus.loading,
@@ -1345,34 +1349,12 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
           child: Text('History & audit'),
         ),
       ],
-      child: fullWidth
-          ? SizedBox(
-              height: 44,
-              width: double.infinity,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(Icons.build_outlined),
-                    SizedBox(width: 8),
-                    Text('Project tools'),
-                  ],
-                ),
-              ),
-            )
-          : const Chip(
-              avatar: Icon(Icons.build_outlined),
-              label: Text('Project tools'),
-            ),
+      borderRadius: _MenuButtonFace.corners,
+      child: _MenuButtonFace(
+        icon: Icons.build_outlined,
+        label: 'Project tools',
+        fullWidth: fullWidth,
+      ),
     );
   }
 
@@ -1387,9 +1369,7 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
       icon: const Icon(Icons.play_arrow),
       label: const Text('Start run'),
     );
-    return fullWidth
-        ? SizedBox(width: double.infinity, height: 44, child: button)
-        : button;
+    return fullWidth ? SizedBox(width: double.infinity, child: button) : button;
   }
 
   Future<void> _confirmSoftDeletion(
@@ -1428,6 +1408,73 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
   }
 }
 
+/// The face of a button that opens one of the project's menus: Bifrost's
+/// outlined button, which the menu's own ink and focus are drawn on.
+///
+/// Not a chip: its edge is Bifrost's hairline, which hardly shows on the
+/// pane, and this is a control. It has no fill, so the ink under it shows.
+final class _MenuButtonFace extends StatelessWidget {
+  const _MenuButtonFace({
+    required this.icon,
+    required this.label,
+    this.fullWidth = false,
+  });
+
+  /// The corners of the ink, for the menu's button around it.
+  static final BorderRadius corners = BorderRadius.circular(BifrostRadius.pill);
+
+  /// The size Material gives the icon of a labelled button.
+  static const double _iconSize = 18;
+
+  final IconData icon;
+  final String label;
+  final bool fullWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+          side: BorderSide(color: theme.colorScheme.outline),
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: BifrostSizes.control,
+          minWidth: fullWidth ? double.infinity : 0,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: BifrostSpace.s16,
+            vertical: BifrostSpace.s8,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                icon,
+                size: _iconSize,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: BifrostSpace.s8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 final class _ProjectLifecycleMessage extends StatelessWidget {
   const _ProjectLifecycleMessage({required this.feedback});
 
@@ -1435,8 +1482,8 @@ final class _ProjectLifecycleMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = MaestroThemeTokens.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final tone = feedback.isSuccess ? BifrostTone.success : BifrostTone.error;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -1446,28 +1493,26 @@ final class _ProjectLifecycleMessage extends StatelessWidget {
           key: const Key('project-lifecycle-feedback'),
           decoration: BoxDecoration(
             color: feedback.isSuccess
-                ? theme.colorScheme.secondaryContainer
-                : theme.colorScheme.errorContainer,
-            border: Border(
-              left: BorderSide(
-                color: feedback.isSuccess ? tokens.success : tokens.destructive,
-                width: 3,
-              ),
-            ),
-            borderRadius: BorderRadius.circular(tokens.smallRadius),
+                ? scheme.secondaryContainer
+                : scheme.errorContainer,
+            border: Border.all(color: tone.colorIn(BifrostColors.of(context))),
+            borderRadius: BorderRadius.circular(BifrostRadius.field),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(feedback.message),
-                if (feedback.remediation case final remediation?)
-                  Text(remediation),
-                for (final label in feedback.activeRunLabels) Text(label),
-                if (feedback.hasAdditionalActiveRuns)
-                  const Text('Additional active runs are not shown.'),
-              ],
+            padding: const EdgeInsets.all(BifrostSpace.s12),
+            child: MaestroFeedback(
+              tone: tone,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(feedback.message),
+                  if (feedback.remediation case final remediation?)
+                    Text(remediation),
+                  for (final label in feedback.activeRunLabels) Text(label),
+                  if (feedback.hasAdditionalActiveRuns)
+                    const Text('Additional active runs are not shown.'),
+                ],
+              ),
             ),
           ),
         ),
@@ -1494,22 +1539,13 @@ final class _ProjectFailureMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = MaestroThemeTokens.of(context);
     return Semantics(
       liveRegion: true,
       label: 'Project error',
-      child: DecoratedBox(
+      child: MaestroFeedback(
         key: const Key('project-error-feedback'),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer,
-          border: Border(left: BorderSide(color: tokens.destructive, width: 3)),
-          borderRadius: BorderRadius.circular(tokens.smallRadius),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text('${failure.message}\n${failure.remediation}'),
-        ),
+        tone: BifrostTone.error,
+        child: Text('${failure.message}\n${failure.remediation}'),
       ),
     );
   }

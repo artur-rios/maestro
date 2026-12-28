@@ -148,10 +148,18 @@ final List<_Pair> _pairs = [
     name: 'error on workspaceSurface',
     where:
         "an error line: a run's, the workflow editor's; the icon of the "
-        "authentication form's and of the startup failure's",
+        "authentication form's, of the startup failure's and of a refused "
+        "project's",
     foreground: (theme) => theme.colorScheme.error,
     background: (theme) => _tokens(theme).workspaceSurface,
     minimum: textContrast,
+  ),
+  (
+    name: 'warning on workspaceSurface',
+    where: "the icon of an unavailable project's message on its page",
+    foreground: (theme) => _bifrost(theme).warning,
+    background: (theme) => _tokens(theme).workspaceSurface,
+    minimum: iconContrast,
   ),
   (
     name: 'warning on navigatorSurface',
@@ -165,6 +173,13 @@ final List<_Pair> _pairs = [
     where: "the icon of an unavailable project's row while it is selected",
     foreground: (theme) => _bifrost(theme).warning,
     background: (theme) => theme.listTileTheme.selectedTileColor!,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'outline on workspaceSurface',
+    where: "the edge of the buttons that open a project's menus",
+    foreground: (theme) => theme.colorScheme.outline,
+    background: (theme) => _tokens(theme).workspaceSurface,
     minimum: iconContrast,
   ),
   (
@@ -346,15 +361,17 @@ final List<_Pair> _pairs = [
   (
     name: 'onSurface on errorContainer',
     where:
-        'the words of an error message: authentication, a project, a '
-        "project's lifecycle, the workflow editor's",
+        "the words of an error message: authentication, a project's "
+        "lifecycle, the workflow editor's",
     foreground: (theme) => theme.colorScheme.onSurface,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: textContrast,
   ),
   (
     name: 'success on secondaryContainer',
-    where: "a success message's coloured edge",
+    where:
+        "a success message's coloured edge, a project's lifecycle's icon "
+        'and border',
     foreground: (theme) => _tokens(theme).success,
     background: (theme) => theme.colorScheme.secondaryContainer,
     minimum: iconContrast,
@@ -362,8 +379,8 @@ final List<_Pair> _pairs = [
   (
     name: 'destructive on errorContainer',
     where:
-        "an error message's coloured edge; the authentication error's icon "
-        'and border',
+        "an error message's coloured edge; the icon and border of the "
+        "authentication's error and of a project's lifecycle's",
     foreground: (theme) => _tokens(theme).destructive,
     background: (theme) => theme.colorScheme.errorContainer,
     minimum: iconContrast,

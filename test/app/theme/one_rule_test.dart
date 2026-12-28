@@ -133,12 +133,6 @@ void main() {
         'a radius typed by hand': 1,
       },
     ),
-    // Task 6: the workspace and the project tools.
-    'lib/features/projects/presentation/project_workspace_page.dart': (
-      task: 6,
-      what: "the lifecycle and error messages' radius",
-      counts: {'a radius typed by hand': 2},
-    ),
     // Task 7: run start, active runs, delivery.
     'lib/features/runs/presentation/run_start_panel.dart': (
       task: 7,
