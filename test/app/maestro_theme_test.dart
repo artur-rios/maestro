@@ -119,31 +119,32 @@ void main() {
   test(
     'GivenGeometryOverride_WhenTokensConstructed_ThenConstructionRejectsIt',
     () {
-      var rejected = false;
+      // The colours alone are accepted: were one missing or renamed, the
+      // refusal below would be for that and say nothing about the geometry.
+      const colours = <Symbol, dynamic>{
+        #titleBarSurface: Colors.white,
+        #navigatorSurface: Colors.white,
+        #workspaceSurface: Colors.white,
+        #inspectorSurface: Colors.white,
+        #terminalSurface: Colors.black,
+        #terminalForeground: Colors.white,
+        #terminalError: Colors.red,
+        #terminalAccent: Colors.blue,
+        #statusBarSurface: Colors.white,
+        #hoverSurface: Colors.white,
+        #subtleBorder: Colors.grey,
+        #focus: Colors.blue,
+        #success: Colors.green,
+        #destructive: Colors.red,
+      };
+      Object? build(Map<Symbol, dynamic> arguments) =>
+          Function.apply(MaestroThemeTokens.new, const <dynamic>[], arguments);
 
-      try {
-        Function.apply(MaestroThemeTokens.new, const <dynamic>[], {
-          #titleBarSurface: Colors.white,
-          #navigatorSurface: Colors.white,
-          #workspaceSurface: Colors.white,
-          #inspectorSurface: Colors.white,
-          #terminalSurface: Colors.black,
-          #terminalForeground: Colors.white,
-          #terminalError: Colors.red,
-          #terminalAccent: Colors.blue,
-          #statusBarSurface: Colors.white,
-          #hoverSurface: Colors.white,
-          #subtleBorder: Colors.grey,
-          #focus: Colors.blue,
-          #success: Colors.green,
-          #destructive: Colors.red,
-          #titleBarHeight: 99.0,
-        });
-      } on NoSuchMethodError {
-        rejected = true;
-      }
-
-      expect(rejected, true);
+      expect(build(colours), isA<MaestroThemeTokens>());
+      expect(
+        () => build({...colours, #titleBarHeight: 99.0}),
+        throwsNoSuchMethodError,
+      );
     },
   );
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
@@ -270,6 +272,36 @@ void main() {
     ];
 
     expect(cleared, isEmpty, reason: cleared.join('\n'));
+  });
+
+  test('GivenATranslucentForeground_WhenMeasured_ThenItCountsAsSeenOnItsBackground', () {
+    const white = Color(0xFFFFFFFF);
+    const alpha = 0.5;
+    // Black at one half over white leaves each channel at one half: the
+    // grey the eye sees, whose luminance is worked out by WCAG's formula.
+    const channel = 1 - alpha;
+    final luminance = math.pow((channel + 0.055) / 1.055, 2.4);
+    final expected = (1 + 0.05) / (luminance + 0.05);
+
+    expect(
+      contrastRatio(
+        const Color.from(alpha: alpha, red: 0, green: 0, blue: 0),
+        white,
+      ),
+      closeTo(expected, 0.001),
+    );
+    expect(
+      contrastRatio(const Color(0xFF000000), white),
+      closeTo(21, 0.001),
+      reason: 'an opaque colour is measured as it is',
+    );
+  });
+
+  test('GivenATranslucentBackground_WhenMeasured_ThenItIsRefused', () {
+    expect(
+      () => contrastRatio(const Color(0xFF000000), const Color(0x80FFFFFF)),
+      throwsArgumentError,
+    );
   });
 
   test('GivenThePairs_WhenNamed_ThenEachNameIsOnce', () {
