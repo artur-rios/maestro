@@ -617,7 +617,8 @@ final class _AuthenticationIdentityPanel extends StatelessWidget {
     return MaestroPane(
       child: Material(
         key: const Key('authentication-identity-panel'),
-        color: theme.colorScheme.surfaceContainerLow,
+        // The pane's own colour shows: every pane is one shade.
+        type: MaterialType.transparency,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(BifrostSpace.s40),

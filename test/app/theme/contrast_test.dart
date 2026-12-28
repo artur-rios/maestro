@@ -83,7 +83,8 @@ final List<(String, String, Color Function(ThemeData theme))> _surfaces = [
   (
     'workspaceSurface',
     "the workspace: every destination, its toolbar's title and buttons, its "
-        'forms and errors',
+        "forms and errors; and the sign-in page's two panes, in the same "
+        'colour',
     (theme) => _tokens(theme).workspaceSurface,
   ),
   (
@@ -273,27 +274,6 @@ final List<_Pair> _pairs = [
         'the workflows, the health page',
     foreground: (theme) => _bifrost(theme).muted,
     background: (theme) => _bifrost(theme).container,
-    minimum: iconContrast,
-  ),
-  (
-    name: 'onSurface on surfaceContainerLow',
-    where: "the authentication page's identity panel: the name",
-    foreground: (theme) => theme.colorScheme.onSurface,
-    background: (theme) => theme.colorScheme.surfaceContainerLow,
-    minimum: textContrast,
-  ),
-  (
-    name: 'onSurfaceVariant on surfaceContainerLow',
-    where: "the authentication page's identity panel: the line under the name",
-    foreground: (theme) => theme.colorScheme.onSurfaceVariant,
-    background: (theme) => theme.colorScheme.surfaceContainerLow,
-    minimum: textContrast,
-  ),
-  (
-    name: 'primary on surfaceContainerLow',
-    where: "the authentication page's identity panel: the icon",
-    foreground: (theme) => theme.colorScheme.primary,
-    background: (theme) => theme.colorScheme.surfaceContainerLow,
     minimum: iconContrast,
   ),
   (
