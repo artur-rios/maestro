@@ -770,7 +770,6 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final tokens = MaestroThemeTokens.of(context);
     final query = _query.trim().toLowerCase();
     final projects = query.isEmpty
@@ -792,7 +791,7 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: BifrostSpace.s8),
             _WorkbenchDestinationTile(
               label: 'Tasks',
               icon: Icons.task_alt_outlined,
@@ -815,40 +814,40 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
               onTap: () =>
                   widget.onDestinationSelected(_WorkbenchDestination.health),
             ),
-            Divider(height: 16, color: tokens.subtleBorder),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text('PROJECTS', style: theme.textTheme.labelLarge),
+            const Divider(height: BifrostSpace.s16),
+            MaestroSectionBar(
+              title: const Text('PROJECTS'),
+              actions: <Widget>[
+                Semantics(
+                  label: 'Register project',
+                  button: true,
+                  child: MaestroStripButton(
+                    tooltip: 'Register project',
+                    onPressed:
+                        widget.state.status == ProjectWorkspaceStatus.loading
+                        ? null
+                        : () => _ProjectSidebarActions.showRegistrationDialog(
+                            context,
+                            ref,
+                          ),
+                    icon: Icons.add,
                   ),
-                  Semantics(
-                    label: 'Register project',
-                    button: true,
-                    child: IconButton(
-                      tooltip: 'Register project',
-                      onPressed:
-                          widget.state.status == ProjectWorkspaceStatus.loading
-                          ? null
-                          : () => _ProjectSidebarActions.showRegistrationDialog(
-                              context,
-                              ref,
-                            ),
-                      icon: const Icon(Icons.add),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              // The field's label stands on its edge, half above it.
+              padding: const EdgeInsets.fromLTRB(
+                BifrostSpace.s12,
+                BifrostSpace.s8,
+                BifrostSpace.s12,
+                BifrostSpace.s8,
+              ),
               child: TextField(
                 key: const Key('project-search'),
                 decoration: const InputDecoration(
                   labelText: 'Search projects',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  isDense: true,
+                  prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (value) => setState(() => _query = value),
               ),
@@ -859,13 +858,10 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
               child: ListView(
                 children: <Widget>[
                   if (projects.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        query.isEmpty
-                            ? 'No active projects.'
-                            : 'No matching active projects.',
-                      ),
+                    _SidebarNote(
+                      query.isEmpty
+                          ? 'No active projects.'
+                          : 'No matching active projects.',
                     )
                   else
                     for (final project in projects)
@@ -879,39 +875,38 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                             : const Text('Unavailable'),
                         trailing: project.folderActionsEnabled
                             ? null
-                            : const Icon(Icons.warning_amber_rounded),
+                            : Icon(
+                                BifrostTone.warning.icon,
+                                color: BifrostTone.warning.colorIn(
+                                  BifrostColors.of(context),
+                                ),
+                              ),
                         onTap:
                             widget.state.status ==
                                 ProjectWorkspaceStatus.loading
                             ? null
                             : () => widget.onProjectSelected(project.record.id),
                       ),
-                  Divider(height: 16, color: tokens.subtleBorder),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Text('Deleted projects'),
-                  ),
+                  const Divider(height: BifrostSpace.s16),
+                  const MaestroSectionBar(title: Text('Deleted projects')),
                   if (deletedProjects.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      child: Text(
-                        query.isEmpty
-                            ? 'No deleted projects.'
-                            : 'No matching deleted projects.',
-                      ),
+                    _SidebarNote(
+                      query.isEmpty
+                          ? 'No deleted projects.'
+                          : 'No matching deleted projects.',
                     )
                   else
                     for (final project in deletedProjects)
                       ListTile(
                         title: Text(project.name),
                         subtitle: const Text('Maestro metadata retained'),
-                        trailing: Wrap(
-                          spacing: 0,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Semantics(
                               label: 'Restore ${project.name}',
                               button: true,
-                              child: IconButton(
+                              child: MaestroStripButton(
                                 tooltip: 'Restore ${project.name}',
                                 onPressed:
                                     widget.state.status ==
@@ -922,13 +917,13 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                                             projectControllerProvider.notifier,
                                           )
                                           .restore(project.id),
-                                icon: const Icon(Icons.restore),
+                                icon: Icons.restore,
                               ),
                             ),
                             Semantics(
                               label: 'Permanently delete ${project.name}',
                               button: true,
-                              child: IconButton(
+                              child: MaestroStripButton(
                                 tooltip: 'Permanently delete ${project.name}',
                                 onPressed:
                                     widget.state.status ==
@@ -941,7 +936,7 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                                             project.id,
                                             project.name,
                                           ),
-                                icon: const Icon(Icons.delete_forever_outlined),
+                                icon: Icons.delete_forever_outlined,
                               ),
                             ),
                           ],
@@ -955,6 +950,26 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
       ),
     );
   }
+}
+
+/// What one of the navigator's lists says when it has no row.
+final class _SidebarNote extends StatelessWidget {
+  const _SidebarNote(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: BifrostSpace.s16,
+      vertical: BifrostSpace.s8,
+    ),
+    child: Text(
+      words,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
 }
 
 final class _WorkbenchDestinationTile extends StatelessWidget {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:drift/native.dart';
@@ -2160,6 +2161,188 @@ void main() {
       expect(notice.bottom, lessThanOrEqualTo(strip.top));
     },
   );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenAListLongEnoughToScrollAndTextAt${scale}TimesItsSize_WhenItIsScrolled_ThenRowsOfAKindKeepOneHeightAndTheSearchStaysInView',
+      (tester) async {
+        _useWindow(tester, const Size(900, 640));
+        _useTextScale(tester, scale);
+        final validator = _Validator()..missingFolders.add('/projects/9');
+        final repository = _Repository()
+          ..records.addAll(<ProjectRecord>[
+            for (var i = 0; i < 20; i++)
+              _record(id: 'p$i', name: 'App $i', folderPath: '/projects/$i'),
+            for (var i = 0; i < 3; i++)
+              _deletedRecord(id: 'd$i', name: 'Old $i'),
+          ]);
+        await tester.pumpWidget(
+          _app(windowed: true, repository: repository, validator: validator),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final sidebar = find.byKey(const Key('workbench-sidebar'));
+        Finder row(String title) => find.descendant(
+          of: sidebar,
+          matching: find.widgetWithText(ListTile, title, skipOffstage: false),
+          skipOffstage: false,
+        );
+        final pinned = <Finder>[
+          find.byKey(const Key('project-search')),
+          find.bySemanticsLabel('Register project'),
+        ];
+        final places = [for (final finder in pinned) tester.getRect(finder)];
+        final list = find.descendant(
+          of: sidebar,
+          matching: find.byType(ListView),
+        );
+        final active = <double>{};
+        final deleted = <double>{};
+        double? unavailable;
+        void measure() {
+          for (var i = 0; i < 20; i++) {
+            if (row('App $i').evaluate().isEmpty) continue;
+            final height = tester.getSize(row('App $i')).height;
+            i == 9 ? unavailable = height : active.add(height);
+          }
+          for (var i = 0; i < 3; i++) {
+            if (row('Old $i').evaluate().isEmpty) continue;
+            deleted.add(tester.getSize(row('Old $i')).height);
+          }
+        }
+
+        measure();
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: list, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+        expect(position.maxScrollExtent, greaterThan(0));
+        while (position.pixels < position.maxScrollExtent) {
+          await tester.drag(list, const Offset(0, -150));
+          await tester.pumpAndSettle();
+          measure();
+        }
+
+        expect(active, hasLength(1));
+        expect(deleted, hasLength(1));
+        if (scale == 1) {
+          expect(active.single, 36);
+          // The released app's row of two lines.
+          expect(unavailable, 44);
+        }
+        for (final (index, finder) in pinned.indexed) {
+          expect(tester.getRect(finder), places[index]);
+          _expectContainedAndHitTestable(tester, finder);
+        }
+        final last = row('Old 2');
+        expect(
+          tester.getRect(last).bottom,
+          lessThanOrEqualTo(tester.getRect(list).bottom),
+        );
+        for (final action in <String>[
+          'Restore Old 2',
+          'Permanently delete Old 2',
+        ]) {
+          _expectContainedAndHitTestable(tester, find.byTooltip(action));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'GivenTheNavigator_WhenShown_ThenItsHeadingsAreHeavierThanItsRows',
+    (tester) async {
+      _useWindow(tester, const Size(900, 640));
+      final repository = _Repository()
+        ..records.addAll(<ProjectRecord>[
+          _record(),
+          _deletedRecord(id: 'two', name: 'Old'),
+        ]);
+      await tester.pumpWidget(_app(repository: repository));
+      await tester.pumpAndSettle();
+      int weightOf(String text) => _styleOf(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('workbench-sidebar')),
+          matching: find.text(text),
+        ),
+      ).fontWeight!.value;
+
+      final headings = <int>{
+        weightOf('PROJECTS'),
+        weightOf('Deleted projects'),
+      };
+      expect(headings, hasLength(1), reason: 'the two headings look alike');
+      for (final row in <String>['Tasks', 'Health', 'Demo', 'Old']) {
+        expect(weightOf(row), lessThan(headings.single), reason: row);
+      }
+    },
+  );
+
+  testWidgets(
+    'GivenASelectedProject_WhenItsRowIsShown_ThenOnlyItIsSelectedToAScreenReader',
+    (tester) async {
+      final repository = _Repository()
+        ..records.addAll(<ProjectRecord>[
+          _record(),
+          _record(id: 'two', name: 'Other', folderPath: '/projects/other'),
+        ]);
+      await tester.pumpWidget(_app(repository: repository));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo').first);
+      await tester.pumpAndSettle();
+      Tristate selected(String title) => tester
+          .getSemantics(
+            find.descendant(
+              of: find.byKey(const Key('workbench-sidebar')),
+              matching: find.widgetWithText(ListTile, title),
+            ),
+          )
+          .flagsCollection
+          .isSelected;
+
+      expect(selected('Demo'), Tristate.isTrue);
+      expect(selected('Other'), isNot(Tristate.isTrue));
+      expect(selected('Tasks'), Tristate.isTrue);
+      expect(selected('Health'), isNot(Tristate.isTrue));
+    },
+  );
+
+  testWidgets('GivenTheProjectSearch_WhenShown_ThenItsLookIsTheThemes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    final search = find.byKey(const Key('project-search'));
+    final field = tester.widget<TextField>(search);
+    final decoration = field.decoration!;
+
+    expect(field.style, isNull);
+    expect(decoration.isDense, isNull);
+    expect(decoration.border, isNull);
+    expect(decoration.contentPadding, isNull);
+    expect((decoration.prefixIcon! as Icon).size, isNull);
+    expect(tester.getSize(search).height, BifrostSizes.control);
+  });
+}
+
+/// The style [text]'s words are drawn in.
+TextStyle _styleOf(WidgetTester tester, Finder text) => tester
+    .widget<RichText>(
+      find.descendant(of: text, matching: find.byType(RichText)).first,
+    )
+    .text
+    .style!;
+
+/// Text at [scale] times its size, put back when the test ends.
+void _useTextScale(WidgetTester tester, double scale) {
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
 /// A window of [size], put back when the test ends.
@@ -2607,9 +2790,15 @@ final class _CompletingPicker implements ProjectFolderPicker {
 
 final class _Validator implements ProjectFolderValidator {
   ProjectAvailability availability = ProjectAvailability.available;
+
+  /// The folders that are missing whatever [availability] says.
+  final missingFolders = <String>{};
+
   @override
   Future<ProjectFolderValidation> validate(ProjectFolder folder) async =>
-      availability == ProjectAvailability.available
+      missingFolders.contains(folder.path)
+      ? ProjectFolderValidation.unavailable(ProjectAvailability.missing)
+      : availability == ProjectAvailability.available
       ? ProjectFolderValidation.available(folder)
       : ProjectFolderValidation.unavailable(availability);
 }

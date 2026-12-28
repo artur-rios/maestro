@@ -220,19 +220,28 @@ ButtonStyle _stripStyle(
 }
 
 /// The navigator's rows at their one compact height, 36 px, which two lines
-/// of text make taller.
+/// of text make taller, with their titles in the regular weight: the headings
+/// over them are the heavy ones.
 final class MaestroCompactRows extends StatelessWidget {
   const MaestroCompactRows({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ListTileTheme.merge(
-    dense: true,
-    minTileHeight: MaestroThemeTokens.of(context).controlHeight,
-    minVerticalPadding: BifrostSpace.s4,
-    child: _FrameThemesScope(outside: context, child: child),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTileTheme.merge(
+      dense: true,
+      // The rows' own style in the text's weight: another style's line height
+      // would make a row of two lines taller.
+      titleTextStyle: theme.listTileTheme.titleTextStyle?.copyWith(
+        fontWeight: theme.textTheme.bodyMedium?.fontWeight,
+      ),
+      minTileHeight: MaestroThemeTokens.of(context).controlHeight,
+      minVerticalPadding: BifrostSpace.s4,
+      child: _FrameThemesScope(outside: context, child: child),
+    );
+  }
 }
 
 /// Opens a dialog of Maestro's: Bifrost's dialog, centred and no wider than

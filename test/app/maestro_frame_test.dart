@@ -224,6 +224,38 @@ void main() {
   );
 
   testWidgets(
+    'GivenCompactRows_WhenDrawn_ThenTheirTitlesAreRegularAndTheirSelectionIsTheThemes',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(
+          const SizedBox(
+            width: 280,
+            child: MaestroCompactRows(
+              child: ListTile(selected: true, title: Text('row')),
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(ListTile));
+      final title = tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.text('row'),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style!;
+
+      expect(
+        title.fontWeight,
+        Theme.of(context).textTheme.bodyMedium!.fontWeight,
+      );
+      expect(title.color, Theme.of(context).listTileTheme.selectedColor);
+    },
+  );
+
+  testWidgets(
     'GivenEitherTheme_WhenMonoIsAsked_ThenItIsBifrostsInTheTextColour',
     (tester) async {
       for (final brightness in Brightness.values) {

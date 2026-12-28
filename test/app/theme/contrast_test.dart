@@ -154,6 +154,20 @@ final List<_Pair> _pairs = [
     minimum: textContrast,
   ),
   (
+    name: 'warning on navigatorSurface',
+    where: "the icon of an unavailable project's row",
+    foreground: (theme) => _bifrost(theme).warning,
+    background: (theme) => _tokens(theme).navigatorSurface,
+    minimum: iconContrast,
+  ),
+  (
+    name: 'warning on the selected row',
+    where: "the icon of an unavailable project's row while it is selected",
+    foreground: (theme) => _bifrost(theme).warning,
+    background: (theme) => theme.listTileTheme.selectedTileColor!,
+    minimum: iconContrast,
+  ),
+  (
     name: 'onSurface on surfaceContainerLow',
     where: "the authentication page's identity panel: the name",
     foreground: (theme) => theme.colorScheme.onSurface,
