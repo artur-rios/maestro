@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   screen does, says and asks has not changed.
 - The navigator, the workspace and the inspector are separate panes with a gap between them. The status strip at the
   bottom is plain, with muted text, instead of filled with the accent colour.
+- The navigator's rows stay compact, and the "Restore" and "Permanently delete" buttons beside a deleted project are
+  smaller than before.
+- In history, a past run's id stands on a line of its own under its status, instead of at the end of the row.
 - With large text, the words in the title bar, the toolbars and the status strip, whose heights are fixed, stop growing
   when a line fills the bar: at about 1.6 times their normal size, and 1.8 in the status strip. Before, they kept
   growing and could outgrow the bar.
