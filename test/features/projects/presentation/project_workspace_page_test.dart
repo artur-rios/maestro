@@ -1479,7 +1479,7 @@ void main() {
 
   // What a save's message showed over the terminal before the redesign of its
   // page is the least it may show: the first message's line began 16 under the
-  // bar, the second's 32 under the end of the first's.
+  // bar, the second's 16 under the end of the first's.
   for (final (size, refused, whole) in <(Size, bool, bool)>[
     (const Size(900, 640), false, false),
     (const Size(900, 663), false, true),
