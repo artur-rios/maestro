@@ -1,6 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_form_spacing.dart';
-import 'package:maestro/app/maestro_theme_tokens.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_mark.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_window_chrome.dart';
 import 'package:maestro/features/appearance/presentation/appearance_controller.dart';
 import 'package:maestro/features/appearance/presentation/appearance_selector.dart';
@@ -95,14 +101,15 @@ final class _AuthenticationPageState extends ConsumerState<AuthenticationPage> {
               fit: StackFit.expand,
               children: <Widget>[
                 ExcludeFocus(excluding: true, child: pageContent),
-                const ModalBarrier(dismissible: false, color: Colors.black54),
-                Center(
-                  child: RecoveryCodeDialog(
-                    recoveryCodes: recoveryCodes,
-                    onAcknowledge: ref
-                        .read(authenticationControllerProvider.notifier)
-                        .acknowledgeRecoveryCodes,
-                  ),
+                ModalBarrier(
+                  dismissible: false,
+                  color: maestroBarrierColor(context),
+                ),
+                RecoveryCodeDialog(
+                  recoveryCodes: recoveryCodes,
+                  onAcknowledge: ref
+                      .read(authenticationControllerProvider.notifier)
+                      .acknowledgeRecoveryCodes,
                 ),
               ],
             ),
@@ -204,24 +211,7 @@ final class _AuthenticationFormState
                 icon: const Icon(Icons.lock_person),
                 label: const Text('Sign in with Windows'),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(child: Divider()),
-                    Flexible(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'or use a local account',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-              ),
+              const _AlternativeDivider(label: 'or use a local account'),
               if (error != null) ...<Widget>[
                 _AuthenticationErrorMessage(error: error),
                 const SizedBox(height: MaestroFormSpacing.feedback),
@@ -257,26 +247,31 @@ final class _AuthenticationFormState
               ),
               if (_settingsExpanded)
                 _buildAuthenticationSettings(busy, settingsState),
-              if (authenticationInProgress) ...<Widget>[
-                const SizedBox(height: 8),
-                Center(
-                  child: Semantics(
-                    label: 'Authentication in progress',
-                    child: const CircularProgressIndicator(),
-                  ),
-                ),
-              ],
             ],
           ),
         );
-        if (constraints.maxWidth < 760) {
-          return _AuthenticationFormPane(child: formPanel);
-        }
-        return Row(
-          children: <Widget>[
-            const Expanded(child: _AuthenticationIdentityPanel()),
-            Expanded(child: _AuthenticationFormPane(child: formPanel)),
-          ],
+        final formPane = _AuthenticationFormPane(
+          busy: authenticationInProgress,
+          child: formPanel,
+        );
+        // No gap above: the title bar is ground itself.
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BifrostSizes.panelGap,
+            0,
+            BifrostSizes.panelGap,
+            BifrostSizes.panelGap,
+          ),
+          child: constraints.maxWidth < 760
+              ? formPane
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: BifrostSizes.panelGap,
+                  children: <Widget>[
+                    const Expanded(child: _AuthenticationIdentityPanel()),
+                    Expanded(child: formPane),
+                  ],
+                ),
         );
       },
     );
@@ -297,10 +292,7 @@ final class _AuthenticationFormState
           autofillHints: const <String>[AutofillHints.email],
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Email address'),
         ),
         const SizedBox(height: MaestroFormSpacing.fieldToField),
         TextField(
@@ -311,10 +303,7 @@ final class _AuthenticationFormState
           enableSuggestions: false,
           autocorrect: false,
           onSubmitted: busy ? null : (_) => _submitEmail(),
-          decoration: const InputDecoration(
-            labelText: 'Password',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Password'),
         ),
         if (_creatingAccount &&
             error?.category !=
@@ -339,7 +328,7 @@ final class _AuthenticationFormState
                   child: const Text('Sign in'),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: BifrostSpace.s8),
               Expanded(
                 child: OutlinedButton(
                   onPressed: busy || !localWindowsAvailable
@@ -351,7 +340,7 @@ final class _AuthenticationFormState
             ],
           ),
         if (!_creatingAccount && localWindowsUnavailable) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: BifrostSpace.s8),
           const Text(
             'Windows credentials are unavailable. '
             'Use your local password or a recovery code.',
@@ -388,7 +377,6 @@ final class _AuthenticationFormState
           textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Recovery email address',
-            border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: MaestroFormSpacing.fieldToField),
@@ -398,10 +386,7 @@ final class _AuthenticationFormState
           autocorrect: false,
           enableSuggestions: false,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Recovery code',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Recovery code'),
         ),
         const SizedBox(height: MaestroFormSpacing.fieldToField),
         TextField(
@@ -411,10 +396,7 @@ final class _AuthenticationFormState
           autocorrect: false,
           enableSuggestions: false,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'New password',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'New password'),
         ),
         const SizedBox(height: MaestroFormSpacing.fieldToField),
         TextField(
@@ -424,16 +406,13 @@ final class _AuthenticationFormState
           autocorrect: false,
           enableSuggestions: false,
           onSubmitted: busy ? null : (_) => _recoverLocalAccount(),
-          decoration: const InputDecoration(
-            labelText: 'Confirm new password',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Confirm new password'),
         ),
         if (_recoveryPasswordsMismatch) ...<Widget>[
           const SizedBox(height: MaestroFormSpacing.feedback),
-          Text(
-            'New passwords do not match.',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          const MaestroFeedback(
+            tone: BifrostTone.error,
+            child: Text('New passwords do not match.'),
           ),
         ],
         const SizedBox(height: MaestroFormSpacing.controlToAction),
@@ -465,7 +444,6 @@ final class _AuthenticationFormState
             onChanged: (_) => _updateSettingsInput(),
             decoration: const InputDecoration(
               labelText: 'Google OAuth client ID',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: MaestroFormSpacing.fieldToField),
@@ -473,16 +451,13 @@ final class _AuthenticationFormState
             controller: _heimdallScopeController,
             enabled: !settingsBusy,
             onChanged: (_) => _updateSettingsInput(),
-            decoration: const InputDecoration(
-              labelText: 'Heimdall scope UUID',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Heimdall scope UUID'),
           ),
           if (settingsState is AuthenticationConfigurationError) ...<Widget>[
             const SizedBox(height: MaestroFormSpacing.feedback),
-            Text(
-              settingsState.message,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            MaestroFeedback(
+              tone: BifrostTone.error,
+              child: Text(settingsState.message),
             ),
           ],
           const SizedBox(height: MaestroFormSpacing.controlToAction),
@@ -603,38 +578,60 @@ final class _AuthenticationFormState
   }
 }
 
+/// A line on each side of [label], which takes the width it needs.
+final class _AlternativeDivider extends StatelessWidget {
+  const _AlternativeDivider({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: BifrostSpace.s16),
+    child: LayoutBuilder(
+      builder: (context, room) => Row(
+        children: <Widget>[
+          const Expanded(child: Divider()),
+          ConstrainedBox(
+            // However large the text, a line is seen on each side.
+            constraints: BoxConstraints(
+              maxWidth: math.max(0, room.maxWidth - 2 * BifrostSpace.s40),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: BifrostSpace.s12),
+              child: Text(label, textAlign: TextAlign.center),
+            ),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+    ),
+  );
+}
+
 final class _AuthenticationIdentityPanel extends StatelessWidget {
   const _AuthenticationIdentityPanel();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      key: const Key('authentication-identity-panel'),
-      color: theme.colorScheme.surfaceContainerLow,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-        ),
+    return MaestroPane(
+      child: Material(
+        key: const Key('authentication-identity-panel'),
+        // The pane's own colour shows: every pane is one shade.
+        type: MaterialType.transparency,
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(48),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(BifrostSpace.s40),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Icon(
-                    Icons.account_tree_outlined,
-                    size: 40,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 24),
+                  const MaestroMark(size: maestroIdentityMarkSize),
+                  const SizedBox(height: BifrostSpace.s24),
                   Text('Maestro', style: theme.textTheme.displaySmall),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: BifrostSpace.s12),
                   Text(
                     'Your local workspace for projects, workflows, and runs.',
                     style: theme.textTheme.bodyLarge?.copyWith(
@@ -651,20 +648,42 @@ final class _AuthenticationIdentityPanel extends StatelessWidget {
   }
 }
 
+/// The pane the form scrolls in. While [busy], the indicator stands under
+/// the scrolling form, in view wherever it is scrolled.
 final class _AuthenticationFormPane extends StatelessWidget {
-  const _AuthenticationFormPane({required this.child});
+  const _AuthenticationFormPane({required this.busy, required this.child});
 
+  final bool busy;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: child,
-        ),
+    return MaestroPane(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(BifrostSpace.s16),
+                child: child,
+              ),
+            ),
+          ),
+          if (busy)
+            Padding(
+              padding: const EdgeInsets.only(
+                top: BifrostSpace.s8,
+                bottom: BifrostSpace.s16,
+              ),
+              child: Center(
+                child: Semantics(
+                  label: 'Authentication in progress',
+                  child: const CircularProgressIndicator(),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -692,28 +711,19 @@ final class _AuthenticationErrorMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = MaestroThemeTokens.of(context);
     return Semantics(
       container: true,
       liveRegion: true,
       label: 'Authentication error',
-      child: DecoratedBox(
-        key: const Key('authentication-error-feedback'),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer,
-          border: Border(left: BorderSide(color: tokens.destructive, width: 3)),
-          borderRadius: BorderRadius.circular(tokens.smallRadius),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(error.message),
-              if (error.remediation case final remediation?) Text(remediation),
-            ],
-          ),
+      child: MaestroMessageBox(
+        boxKey: const Key('authentication-error-feedback'),
+        tone: BifrostTone.error,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(error.message),
+            if (error.remediation case final remediation?) Text(remediation),
+          ],
         ),
       ),
     );

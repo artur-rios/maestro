@@ -1,4 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/features/authentication/presentation/recovery_code_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +30,7 @@ void main() {
       for (final selectable in tester.widgetList<SelectableText>(
         find.byType(SelectableText),
       )) {
-        expect(selectable.style?.fontFamily, 'monospace');
+        expect(selectable.style?.fontFamily, BifrostTextStyles.mono.fontFamily);
       }
       expect(find.textContaining('only way to recover'), findsOneWidget);
 
@@ -53,6 +56,39 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
 
       expect(recoveryCodes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'GivenRecoveryCodes_WhenShown_ThenTheDialogIsBifrostsAtMaestrosCap',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: maestroTheme(Brightness.light),
+          home: Scaffold(
+            body: RecoveryCodeDialog(
+              recoveryCodes: <String>['AAAA-BBBB', 'CCCC-DDDD'],
+              onAcknowledge: () {},
+            ),
+          ),
+        ),
+      );
+
+      final layout = tester.widget<BifrostDialogLayout>(
+        find.byType(BifrostDialogLayout),
+      );
+      expect(layout.title, 'Record your recovery codes');
+      expect(layout.canClose, isFalse);
+      final panel = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(panel.width, maestroDialogMax);
+      expect(panel.center.dx, 400);
     },
   );
 }

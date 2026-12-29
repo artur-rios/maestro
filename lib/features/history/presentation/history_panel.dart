@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_feedback.dart';
 import 'package:maestro/app/maestro_form_spacing.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/features/history/data/retention_service.dart';
+import 'package:maestro/features/history/domain/history_models.dart';
 import 'package:maestro/features/history/presentation/history_controller.dart';
 import 'package:maestro/features/history/presentation/storage_limit_mb.dart';
+import 'package:maestro/features/runs/presentation/run_status_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 final class HistoryPanel extends StatefulWidget {
@@ -33,7 +38,7 @@ final class _HistoryPanelState extends State<HistoryPanel> {
       RetentionPolicy.defaults.storageLimitBytes,
     ),
   );
-  String? _retentionFeedback;
+  ({BifrostTone tone, String text})? _retentionFeedback;
   bool _applyingRetention = false;
 
   @override
@@ -89,13 +94,21 @@ final class _HistoryPanelState extends State<HistoryPanel> {
           result.compaction.compactedSegmentIds.isNotEmpty ||
           result.prune.prunedRunIds.isNotEmpty;
       if (!announce && !removedSomething) return;
-      setState(() => _retentionFeedback = result.summary);
+      setState(
+        () => _retentionFeedback = (
+          tone: BifrostTone.success,
+          text: result.summary,
+        ),
+      );
     } on Object {
       if (!mounted) return;
       setState(
-        () => _retentionFeedback =
-            'Retention settings are saved, but applying them did not finish. '
-            'Try again.',
+        () => _retentionFeedback = (
+          tone: BifrostTone.error,
+          text:
+              'Retention settings are saved, but applying them did not finish. '
+              'Try again.',
+        ),
       );
     } finally {
       _applyingRetention = false;
@@ -121,7 +134,9 @@ final class _HistoryPanelState extends State<HistoryPanel> {
     if (service == null || actorId == null) return;
     final storageLimit = StorageLimitMb.parse(_storageLimit.text);
     if (storageLimit case StorageLimitMbInvalid(:final error)) {
-      setState(() => _retentionFeedback = error);
+      setState(
+        () => _retentionFeedback = (tone: BifrostTone.error, text: error),
+      );
       return;
     }
     final policy = RetentionPolicy(
@@ -132,8 +147,14 @@ final class _HistoryPanelState extends State<HistoryPanel> {
     if (!mounted) return;
     setState(() {
       _retentionFeedback = switch (result) {
-        RetentionSucceeded() => 'Retention settings saved.',
-        RetentionRejected(:final message) => message,
+        RetentionSucceeded() => (
+          tone: BifrostTone.success,
+          text: 'Retention settings saved.',
+        ),
+        RetentionRejected(:final message) => (
+          tone: BifrostTone.error,
+          text: message,
+        ),
       };
     });
     // Saving a policy that nothing enforces would leave the user believing
@@ -147,35 +168,22 @@ final class _HistoryPanelState extends State<HistoryPanel> {
   Widget build(BuildContext context) {
     final state = controller.state;
     final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     return Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: Material(
           key: const Key('history-section'),
-          color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+          color: MaestroThemeTokens.of(context).workspaceSurface,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SizedBox(
-                height: tokens?.toolbarHeight ?? 36,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'History and audit',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ),
-              ),
-              Divider(height: 1, color: tokens?.subtleBorder),
+              const MaestroSectionBar(title: Text('History and audit')),
+              const Divider(height: 1),
               SingleChildScrollView(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -183,7 +191,7 @@ final class _HistoryPanelState extends State<HistoryPanel> {
                           widget.actorId != null) ...[
                         Text(
                           'Retention settings',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(
                           height: MaestroFormSpacing.sectionToControl,
@@ -220,7 +228,10 @@ final class _HistoryPanelState extends State<HistoryPanel> {
                             padding: const EdgeInsets.only(
                               top: MaestroFormSpacing.feedback,
                             ),
-                            child: Text(feedback),
+                            child: MaestroFeedback(
+                              tone: feedback.tone,
+                              child: Text(feedback.text),
+                            ),
                           ),
                         const SizedBox(
                           height: MaestroFormSpacing.sectionToControl,
@@ -233,10 +244,18 @@ final class _HistoryPanelState extends State<HistoryPanel> {
                         ),
                       ),
                       if (state.loading) const LinearProgressIndicator(),
-                      if (state.failure case final failure?) Text(failure),
+                      if (state.failure case final failure?) ...<Widget>[
+                        const SizedBox(height: MaestroFormSpacing.feedback),
+                        MaestroFeedback(
+                          tone: BifrostTone.error,
+                          child: Text(failure),
+                        ),
+                      ],
                       if (!state.loading && state.visible.isEmpty)
+                        // A line, as the list of runs has: an icon over it
+                        // would push it out of the smallest window.
                         const Padding(
-                          padding: EdgeInsets.only(top: 12),
+                          padding: EdgeInsets.only(top: BifrostSpace.s12),
                           child: Text('No history matches your filters.'),
                         ),
                       if (state.diagnostics.isNotEmpty) ...<Widget>[
@@ -246,49 +265,33 @@ final class _HistoryPanelState extends State<HistoryPanel> {
                         Text(
                           'Diagnostics',
                           key: const Key('diagnostics-section'),
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: theme.textTheme.titleMedium,
                         ),
-                        for (final entry in state.diagnostics.take(50))
-                          SelectableText(
-                            '${entry.recordedAt.toIso8601String()}  '
-                            '${entry.text}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                      ],
-                      for (final entry in state.visible)
-                        Column(
-                          children: <Widget>[
-                            ListTile(
-                              dense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              title: Text(entry.label),
-                              subtitle: Text(entry.status.name),
-                              trailing: Text(entry.runId),
-                              selected: entry.runId == state.selected,
-                              onTap: () => controller.select(entry.runId),
-                            ),
-                            Divider(height: 1, color: tokens?.subtleBorder),
+                        const SizedBox(height: BifrostSpace.s8),
+                        _CodePane(
+                          lines: <String>[
+                            for (final entry in state.diagnostics.take(50))
+                              '${entry.recordedAt.toIso8601String()}  '
+                                  '${entry.text}',
                           ],
                         ),
-                      if (state.loadingDetail) const LinearProgressIndicator(),
-                      if (state.detail case final detail?) ...[
-                        const Divider(),
-                        Text(
-                          'Immutable run evidence',
-                          style: Theme.of(context).textTheme.titleMedium,
+                      ],
+                      if (state.visible.isNotEmpty)
+                        const SizedBox(height: BifrostSpace.s8),
+                      for (final entry in state.visible) ...<Widget>[
+                        _HistoryRow(
+                          entry: entry,
+                          selected: entry.runId == state.selected,
+                          onSelected: () => controller.select(entry.runId),
                         ),
-                        SelectableText(detail.snapshotJson),
-                        Text('Attempts: ${detail.attempts.length}'),
-                        for (final attempt in detail.attempts)
-                          Text('${attempt.status} · ${attempt.id}'),
-                        Text('Audit events: ${detail.auditEvents.length}'),
-                        for (final audit in detail.auditEvents)
-                          Text('${audit.action} · ${audit.outcome}'),
-                        Text('Log segments: ${detail.logSegments.length}'),
-                        for (final log in detail.logSegments)
-                          SelectableText(_displayLog(log.bytes)),
+                        const Divider(height: 1),
+                      ],
+                      if (state.loadingDetail) const LinearProgressIndicator(),
+                      if (state.detail case final detail?) ...<Widget>[
+                        const SizedBox(
+                          height: MaestroFormSpacing.sectionToControl,
+                        ),
+                        _Evidence(detail: detail),
                       ],
                     ],
                   ),
@@ -296,6 +299,131 @@ final class _HistoryPanelState extends State<HistoryPanel> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A past run: its status's icon, its name, its status and its id.
+///
+/// The id has a line of its own: an identifier of 36 characters at the end of
+/// the row leaves the name no room in a small window or at a large text size.
+final class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
+    required this.entry,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final HistorySummary entry;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    dense: true,
+    minVerticalPadding: BifrostSpace.s8,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BifrostRadius.field),
+    ),
+    leading: RunStatusIcon(entry.status),
+    title: Text(entry.label),
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(entry.status.name),
+        Text(entry.runId, style: maestroMono(context)),
+      ],
+    ),
+    selected: selected,
+    onTap: onSelected,
+  );
+}
+
+/// What was kept of a run: its snapshot, its attempts, its audit trail and
+/// its output.
+final class _Evidence extends StatelessWidget {
+  const _Evidence({required this.detail});
+
+  final HistoryDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final mono = maestroMono(context);
+    const gap = SizedBox(height: BifrostSpace.s12);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text('Immutable run evidence', style: text.titleMedium),
+        const SizedBox(height: BifrostSpace.s8),
+        _CodePane(lines: <String>[detail.snapshotJson]),
+        gap,
+        Text('Attempts: ${detail.attempts.length}', style: text.titleSmall),
+        for (final attempt in detail.attempts)
+          Text.rich(
+            TextSpan(
+              text: '${attempt.status} · ',
+              children: <InlineSpan>[TextSpan(text: attempt.id, style: mono)],
+            ),
+          ),
+        gap,
+        Text(
+          'Audit events: ${detail.auditEvents.length}',
+          style: text.titleSmall,
+        ),
+        for (final audit in detail.auditEvents)
+          Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(text: audit.action, style: mono),
+                TextSpan(text: ' · ${audit.outcome}'),
+              ],
+            ),
+          ),
+        gap,
+        Text(
+          'Log segments: ${detail.logSegments.length}',
+          style: text.titleSmall,
+        ),
+        if (detail.logSegments.isNotEmpty) ...<Widget>[
+          const SizedBox(height: BifrostSpace.s8),
+          _CodePane(
+            lines: <String>[
+              for (final log in detail.logSegments) _displayLog(log.bytes),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Data or logs in mono, each of [lines] selectable and wrapped, in a pane of
+/// their own on the page.
+final class _CodePane extends StatelessWidget {
+  const _CodePane({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = BifrostColors.of(context);
+    final mono = maestroMono(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.border),
+        borderRadius: BorderRadius.circular(BifrostRadius.field),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(BifrostSpace.s12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final line in lines) SelectableText(line, style: mono),
+          ],
         ),
       ),
     );

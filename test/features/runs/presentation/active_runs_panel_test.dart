@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -15,6 +18,8 @@ import 'package:maestro/features/runs/presentation/active_runs_panel.dart';
 import 'package:maestro/features/runs/presentation/run_control_controller.dart';
 import 'package:maestro/features/runs/presentation/run_observation_controller.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../test_support/contrast.dart';
 
 void main() {
   testWidgets(
@@ -264,6 +269,43 @@ void main() {
       }
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenThe${brightness.name}Theme_WhenOutputIsShown_ThenItIsBifrostsMonoInADarkBox',
+      (tester) async {
+        final repository = _Repository()
+          ..runs.add(_topology('run-1'))
+          ..output['attempt-1'] = <(RunLogChannel, String)>[
+            (RunLogChannel.stdout, 'building'),
+            (RunLogChannel.stderr, 'warning'),
+            (RunLogChannel.system, 'step started'),
+          ];
+        await _pump(tester, repository, theme: maestroTheme(brightness));
+
+        for (final text in <String>['building', 'warning', 'step started']) {
+          final style = tester.widget<Text>(find.text(text)).style!;
+          expect(style.fontFamily, BifrostTextStyles.mono.fontFamily);
+          expect(style.fontSize, BifrostTextStyles.mono.fontSize);
+          expect(style.height, BifrostTextStyles.mono.height);
+        }
+        final box =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: find.byKey(const Key('run-output-run-1')),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(box.color, BifrostNeutrals.dark.background);
+        expect(box.borderRadius, BorderRadius.circular(BifrostRadius.field));
+      },
+    );
+  }
 
   testWidgets('GivenUndecodableOutput_WhenRendered_ThenReplacementIsShown', (
     tester,
@@ -525,7 +567,318 @@ void main() {
       }
     },
   );
+
+  testWidgets('GivenTheRunsPanel_WhenDrawn_ThenItsBarIsASectionBarOf36Pixels', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Repository()..runs.add(_topology('run-1')),
+      theme: maestroTheme(Brightness.light),
+    );
+
+    final bar = find.ancestor(
+      of: find.text('Active runs'),
+      matching: find.byType(MaestroSectionBar),
+    );
+    expect(bar, findsOneWidget);
+    expect(tester.getSize(bar).height, 36);
+    final refresh = find.byKey(const Key('refresh-runs'));
+    expect(find.descendant(of: bar, matching: refresh), findsOneWidget);
+    expect(tester.getSize(refresh), const Size.square(36));
+    expect(find.byTooltip('Refresh runs'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'GivenARunInEachStatusInThe${brightness.name}Theme_WhenListed_ThenEachHasItsOwnIconInItsTone',
+      (tester) async {
+        final theme = maestroTheme(brightness);
+        final colors = theme.extension<BifrostColors>()!;
+        await _pump(
+          tester,
+          _Repository()
+            ..runs.addAll(<RunTopology>[
+              for (final status in RunStatus.values)
+                _topology(status.name, status: status),
+            ]),
+          theme: theme,
+        );
+        final tones = <RunStatus, BifrostTone>{
+          RunStatus.queued: BifrostTone.neutral,
+          RunStatus.starting: BifrostTone.neutral,
+          RunStatus.running: BifrostTone.neutral,
+          RunStatus.pauseRequested: BifrostTone.warning,
+          RunStatus.paused: BifrostTone.warning,
+          RunStatus.deliveryPending: BifrostTone.warning,
+          RunStatus.succeeded: BifrostTone.success,
+          RunStatus.failed: BifrostTone.error,
+          RunStatus.interrupted: BifrostTone.error,
+          RunStatus.canceled: BifrostTone.error,
+        };
+
+        expect(RunStatus.values, hasLength(10));
+        final drawn = <IconData>{};
+        for (final status in RunStatus.values) {
+          final row = find.byKey(Key('run-row-${status.name}'));
+          final icon = find.descendant(of: row, matching: find.byType(Icon));
+          expect(icon, findsOneWidget, reason: status.name);
+          final widget = tester.widget<Icon>(icon);
+          drawn.add(widget.icon!);
+          expect(
+            widget.color,
+            tones[status]!.colorIn(colors),
+            reason: status.name,
+          );
+          final fill = tester.widget<ListTile>(row).selected
+              ? theme.listTileTheme.selectedTileColor!
+              : theme.extension<MaestroThemeTokens>()!.workspaceSurface;
+          expect(
+            contrastRatio(widget.color!, fill),
+            greaterThanOrEqualTo(iconContrast),
+            reason: status.name,
+          );
+          expect(
+            find.ancestor(of: icon, matching: find.byType(ExcludeSemantics)),
+            findsWidgets,
+            reason: 'the word beside it already says ${status.name}',
+          );
+        }
+        expect(drawn, hasLength(10), reason: 'no two statuses share an icon');
+      },
+    );
+
+    testWidgets(
+      'GivenARunningStepInThe${brightness.name}Theme_WhenShown_ThenItIsToldByWeightAndTheSelectionColour',
+      (tester) async {
+        final theme = maestroTheme(brightness);
+        await _pump(
+          tester,
+          _Repository()..runs.add(_topology('run-1', currentStepPosition: 1)),
+          theme: theme,
+        );
+        BoxDecoration? fillOf(String step) =>
+            tester
+                    .widget<Container>(find.byKey(Key('run-step-$step')))
+                    .decoration
+                as BoxDecoration?;
+        final current = _styleOf(tester, find.textContaining('2. Execute'));
+        final other = _styleOf(tester, find.textContaining('3. Review'));
+
+        expect(current.fontWeight, theme.textTheme.titleSmall!.fontWeight);
+        expect(current.fontWeight!.value, greaterThan(other.fontWeight!.value));
+        expect(current.fontSize, other.fontSize);
+        final fill = fillOf('step-1')!;
+        expect(fill.color, theme.listTileTheme.selectedTileColor);
+        expect(fill.borderRadius, BorderRadius.circular(BifrostRadius.field));
+        expect(fillOf('step-2'), isNull);
+        for (final text in <String>['2. Execute', 'claude-code']) {
+          expect(
+            contrastRatio(
+              _styleOf(
+                tester,
+                find
+                    .descendant(
+                      of: find.byKey(const Key('run-step-step-1')),
+                      matching: find.textContaining(text),
+                    )
+                    .first,
+              ).color!,
+              fill.color!,
+            ),
+            greaterThanOrEqualTo(textContrast),
+            reason: text,
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets('GivenARun_WhenListed_ThenItsRowIsAsLowAsItsTwoLinesAllow', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Repository()..runs.add(_topology('run-1')),
+      theme: maestroTheme(Brightness.light),
+    );
+
+    // Bifrost's own row is higher, and in the smallest window would push a
+    // running run's row out of view while its output is read.
+    final row = find.byKey(const Key('run-row-run-1'));
+    final lines = tester
+        .widgetList<Text>(find.descendant(of: row, matching: find.byType(Text)))
+        .map((line) => tester.getSize(find.byWidget(line)).height);
+    expect(lines, hasLength(2));
+    expect(
+      tester.getSize(row).height,
+      lines.reduce((a, b) => a + b) + 2 * BifrostSpace.s4,
+    );
+  });
+
+  testWidgets('GivenARunsBranch_WhenListed_ThenItIsInMonoAndItsAbsenceIsNot', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Repository()
+        ..runs.addAll(<RunTopology>[
+          _topology('run-1'),
+          _topology('run-2', hasBranch: false),
+        ]),
+      theme: maestroTheme(Brightness.light),
+    );
+
+    final mono = BifrostTextStyles.mono.fontFamily;
+    expect(_styleOf(tester, find.text('feature/run-1')).fontFamily, mono);
+    expect(
+      _styleOf(tester, find.text('Branch pending')).fontFamily,
+      isNot(mono),
+    );
+  });
+
+  testWidgets(
+    'GivenACancellationLeftIncompleteThenARefusedPause_WhenReported_ThenEachIsAnErrorWithItsIcon',
+    (tester) async {
+      final controls = _ControlRepository(status: RunStatus.running);
+      await _pump(
+        tester,
+        _Repository()..runs.add(_topology('run-1')),
+        controls: controls,
+        execution: _ControlExecution()
+          ..outcome = CancellationOutcome.incomplete,
+        theme: maestroTheme(Brightness.light),
+      );
+      await tester.tap(find.byKey(const Key('run-control-cancel')));
+      await tester.pumpAndSettle();
+      _expectFeedback(
+        tester,
+        const Key('cancellation-incomplete'),
+        BifrostTone.error,
+      );
+
+      controls.status = RunStatus.succeeded;
+      await tester.tap(find.byKey(const Key('run-control-pause')));
+      await tester.pumpAndSettle();
+      _expectFeedback(
+        tester,
+        const Key('run-control-failure'),
+        BifrostTone.error,
+      );
+    },
+  );
+
+  testWidgets('GivenDegradedStorage_WhenReported_ThenItIsAWarningWithItsIcon', (
+    tester,
+  ) async {
+    final events = RunSummaryEvents();
+    await _pump(
+      tester,
+      _Repository()..runs.add(_topology('run-1')),
+      events: events,
+      theme: maestroTheme(Brightness.light),
+    );
+    events.add(
+      const RunLogSummary(
+        runId: 'run-1',
+        attemptId: 'attempt-1',
+        lastSequence: 0,
+        durability: OutputDurability.degraded,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    _expectFeedback(tester, const Key('output-degraded'), BifrostTone.warning);
+  });
+
+  testWidgets(
+    'GivenRunsThatCannotBeRead_WhenReported_ThenItIsAnErrorWithItsIcon',
+    (tester) async {
+      await _pump(
+        tester,
+        _Repository()..listError = true,
+        theme: maestroTheme(Brightness.light),
+      );
+
+      _expectFeedback(tester, const Key('runs-failure'), BifrostTone.error);
+    },
+  );
+
+  for (final scale in <double>[1, 1.5, 2]) {
+    testWidgets(
+      'GivenLongNamesAndTextAt${scale}TimesItsSize_WhenARunIsShownInTheSmallestPane_ThenNothingOverflows',
+      (tester) async {
+        // The pane of a project's page in the smallest window, 900 wide.
+        tester.view.physicalSize = const Size(564, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(
+          tester,
+          _Repository()
+            ..runs.add(
+              _topology(
+                'run-1',
+                model: 'a-model-with-a-rather-long-name-20261220',
+              ),
+            )
+            ..output['attempt-1'] = <(RunLogChannel, String)>[
+              (RunLogChannel.stdout, 'oldest'),
+              (RunLogChannel.stdout, 'newest'),
+            ]
+            ..tailLimit = 1,
+          controls: _ControlRepository(
+            status: RunStatus.failed,
+            evidence: _evidence(),
+          ),
+          theme: maestroTheme(Brightness.light),
+        );
+        await tester.tap(find.byKey(const Key('run-control-retry')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final pane = tester.getRect(
+          find.byKey(const Key('active-runs-section')),
+        );
+        final buttons = <Rect>[
+          for (final action in RunControlAction.values)
+            tester.getRect(find.byKey(Key('run-control-${action.name}'))),
+        ];
+        for (final (index, button) in buttons.indexed) {
+          expect(button.left, greaterThanOrEqualTo(pane.left));
+          expect(button.right, lessThanOrEqualTo(pane.right));
+          for (final other in buttons.skip(index + 1)) {
+            expect(button.overlaps(other), isFalse);
+          }
+        }
+      },
+    );
+  }
 }
+
+/// The message with [key] is a [MaestroFeedback] in [tone], and is announced.
+void _expectFeedback(WidgetTester tester, Key key, BifrostTone tone) {
+  final feedback = find.ancestor(
+    of: find.byKey(key),
+    matching: find.byType(MaestroFeedback),
+  );
+  expect(feedback, findsOneWidget, reason: '$key');
+  expect(tester.widget<MaestroFeedback>(feedback).tone, tone, reason: '$key');
+  expect(
+    tester.getSemantics(find.byKey(key)).flagsCollection.isLiveRegion,
+    isTrue,
+    reason: '$key',
+  );
+}
+
+/// The style [text]'s words are drawn in.
+TextStyle _styleOf(WidgetTester tester, Finder text) => tester
+    .widget<RichText>(
+      find.descendant(of: text, matching: find.byType(RichText)).first,
+    )
+    .text
+    .style!;
 
 Color? _colorOf(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.color;
@@ -606,6 +959,8 @@ RunTopology _topology(
   String attemptId = 'attempt-1',
   int currentStepPosition = 0,
   RunStatus status = RunStatus.running,
+  bool hasBranch = true,
+  String model = 'opus',
 }) {
   const names = <String>['Plan', 'Execute', 'Review'];
   return RunTopology(
@@ -616,7 +971,7 @@ RunTopology _topology(
     currentStepPosition: currentStepPosition,
     createdAt: DateTime.utc(2026, 8, 7),
     updatedAt: DateTime.utc(2026, 8, 7),
-    branchName: 'feature/$runId',
+    branchName: hasBranch ? 'feature/$runId' : null,
     worktreePath: 'worktrees/$runId',
     steps: <ObservedStep>[
       for (var index = 0; index < names.length; index++)
@@ -632,7 +987,7 @@ RunTopology _topology(
               : RunStepStatus.pending,
           attemptCount: index <= currentStepPosition ? 1 : 0,
           cli: 'claude-code',
-          model: 'opus',
+          model: model,
           latestAttemptId: index == currentStepPosition ? attemptId : null,
         ),
     ],

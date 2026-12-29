@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_mark.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/platform/window/desktop_window_port.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +55,7 @@ final class _MaestroWindowChromeState extends State<MaestroWindowChrome> {
   Widget build(BuildContext context) {
     final tokens = MaestroThemeTokens.of(context);
     return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: tokens.titleBarSurface,
       child: Column(
         children: <Widget>[
           SizedBox(
@@ -60,52 +63,71 @@ final class _MaestroWindowChromeState extends State<MaestroWindowChrome> {
             height: tokens.titleBarHeight,
             child: Material(
               color: tokens.titleBarSurface,
-              shape: Border(bottom: BorderSide(color: tokens.subtleBorder)),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onPanStart: (_) => unawaited(widget.window.beginDrag()),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge,
+              child: MaestroStrip(
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (_) => unawaited(widget.window.beginDrag()),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: BifrostSpace.s16,
+                          ),
+                          // Aligned, so that the drag area is as tall as the
+                          // bar and not only as tall as the name.
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: BifrostSpace.s8,
+                              children: <Widget>[
+                                const MaestroMark(size: maestroTitleMarkSize),
+                                Flexible(
+                                  child: Text(
+                                    widget.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  ...widget.actions,
-                  _WindowControl(
-                    label: 'Minimize Maestro',
-                    icon: Icons.minimize,
-                    hoverColor: tokens.hoverSurface,
-                    size: tokens.controlHeight,
-                    onPressed: () => unawaited(widget.window.minimize()),
-                  ),
-                  _WindowControl(
-                    label: _isMaximized
-                        ? 'Restore Maestro'
-                        : 'Maximize Maestro',
-                    icon: _isMaximized ? Icons.filter_none : Icons.crop_square,
-                    hoverColor: tokens.hoverSurface,
-                    size: tokens.controlHeight,
-                    onPressed: () => unawaited(_toggleMaximize()),
-                  ),
-                  _WindowControl(
-                    label: 'Close Maestro',
-                    icon: Icons.close,
-                    hoverColor: tokens.destructive,
-                    size: tokens.controlHeight,
-                    onPressed: () => unawaited(widget.window.close()),
-                  ),
-                ],
+                    ...widget.actions,
+                    _WindowControl(
+                      label: 'Minimize Maestro',
+                      icon: Icons.minimize,
+                      hoverColor: tokens.hoverSurface,
+                      size: tokens.controlHeight,
+                      onPressed: () => unawaited(widget.window.minimize()),
+                    ),
+                    _WindowControl(
+                      label: _isMaximized
+                          ? 'Restore Maestro'
+                          : 'Maximize Maestro',
+                      icon: _isMaximized
+                          ? Icons.filter_none
+                          : Icons.crop_square,
+                      hoverColor: tokens.hoverSurface,
+                      size: tokens.controlHeight,
+                      onPressed: () => unawaited(_toggleMaximize()),
+                    ),
+                    _WindowControl(
+                      label: 'Close Maestro',
+                      icon: Icons.close,
+                      hoverColor: tokens.destructive,
+                      hoverForeground: BifrostColors.of(context).onError,
+                      size: tokens.controlHeight,
+                      onPressed: () => unawaited(widget.window.close()),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -143,11 +165,15 @@ final class _WindowControl extends StatelessWidget {
     required this.hoverColor,
     required this.size,
     required this.onPressed,
+    this.hoverForeground,
   });
 
   final String label;
   final IconData icon;
   final Color hoverColor;
+
+  /// The icon's colour on [hoverColor], when its own would not be seen there.
+  final Color? hoverForeground;
   final double size;
   final VoidCallback onPressed;
 
@@ -163,21 +189,10 @@ final class _WindowControl extends StatelessWidget {
             tooltip: label,
             onPressed: onPressed,
             icon: Icon(icon, size: 16),
-            style: ButtonStyle(
-              fixedSize: WidgetStatePropertyAll<Size>(Size.square(size)),
-              minimumSize: WidgetStatePropertyAll<Size>(Size.square(size)),
-              maximumSize: WidgetStatePropertyAll<Size>(Size.square(size)),
-              padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                EdgeInsets.zero,
-              ),
-              shape: const WidgetStatePropertyAll<OutlinedBorder>(
-                RoundedRectangleBorder(),
-              ),
-              overlayColor: WidgetStateProperty.resolveWith<Color?>(
-                (states) => states.contains(WidgetState.hovered)
-                    ? hoverColor
-                    : Colors.transparent,
-              ),
+            style: maestroWindowControlStyle(
+              context,
+              hover: hoverColor,
+              hoverForeground: hoverForeground,
             ),
           ),
         ),

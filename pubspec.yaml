@@ -33,6 +33,11 @@ dependencies:
 
   flutter_riverpod: 3.5.0
   material_ui: ^1.11.0
+  bifrost_ui:
+    git:
+      url: https://github.com/artur-rios/bifrost.git
+      path: packages/bifrost_ui
+      ref: 0.3.0
   drift: 2.36.0
   drift_flutter: ^0.3.1
   sqlite3: ^3.9.1
@@ -87,6 +92,7 @@ flutter:
     # theme carries the mark. Shipping it in the bundle is what puts it beside
     # the executable in a development run and inside the AppImage alike.
     - assets/icons/maestro.png
+    - assets/brand/mark.png
 
   fonts:
     - family: MesloLGM Nerd Font
@@ -108,7 +114,7 @@ msix_config:
   # A large square PNG, not the .ico: the packager scales one source up to
   # 2480px, and trimming is disabled so it keeps the tile's rounded corners
   # instead of cropping to the mark.
-  logo_path: tooling/packaging/icons/maestro-1024.png
+  logo_path: tooling/packaging/icons/maestro-msix-logo.png
   trim_logo: false
   capabilities: internetClient
 

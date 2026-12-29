@@ -1,3 +1,7 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_form_spacing.dart';
+import 'package:maestro/app/maestro_frame.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/features/updates/presentation/update_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,30 +30,16 @@ final class _UpdatePanelState extends State<UpdatePanel> {
   Widget build(BuildContext context) {
     final state = controller.state;
     final candidate = state.candidate;
-    final theme = Theme.of(context);
-    final tokens = theme.extension<MaestroThemeTokens>();
     return Material(
       key: const Key('updates-section'),
-      color: tokens?.workspaceSurface ?? theme.colorScheme.surface,
+      color: MaestroThemeTokens.of(context).workspaceSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: tokens?.toolbarHeight ?? 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Application updates',
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-            ),
-          ),
-          Divider(height: 1, color: tokens?.subtleBorder),
+          const MaestroSectionBar(title: Text('Application updates')),
+          const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(BifrostSpace.s16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -62,7 +52,6 @@ final class _UpdatePanelState extends State<UpdatePanel> {
                     if (constraints.maxWidth < 520) {
                       return SizedBox(
                         width: double.infinity,
-                        height: 44,
                         child: checkAction,
                       );
                     }
@@ -74,14 +63,21 @@ final class _UpdatePanelState extends State<UpdatePanel> {
                 ),
                 if (state.checking) const LinearProgressIndicator(),
                 if (candidate != null) ...[
-                  Text('Version ${candidate.verified.manifest.version}'),
+                  const SizedBox(height: MaestroFormSpacing.controlToAction),
+                  Text(
+                    'Version ${candidate.verified.manifest.version}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   Text(
                     '${candidate.artifact.packageType} · ${candidate.artifact.size} bytes',
                   ),
                   Text(
                     'Published ${candidate.verified.manifest.publishedAt.toIso8601String()}',
                   ),
-                  Row(
+                  const SizedBox(height: BifrostSpace.s12),
+                  Wrap(
+                    spacing: BifrostSpace.s8,
+                    runSpacing: BifrostSpace.s8,
                     children: [
                       TextButton(
                         onPressed: state.installing
@@ -99,8 +95,16 @@ final class _UpdatePanelState extends State<UpdatePanel> {
                   ),
                 ],
                 if (state.installing) const LinearProgressIndicator(),
-                if (state.message case final message?)
-                  Semantics(liveRegion: true, child: Text(message)),
+                if (state.message case final message?) ...[
+                  const SizedBox(height: MaestroFormSpacing.feedback),
+                  Semantics(
+                    liveRegion: true,
+                    child: MaestroFeedback(
+                      tone: state.tone,
+                      child: Text(message),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -26,6 +26,96 @@ alternative flows, traced requirements, and meaningful resilience boundaries bef
 The formatting, architecture, workflow and analyzer gates CI runs, the Windows test wrapper, and the desktop
 integration suites are listed under *Local gates* in [Building and Testing](docs/development/building-and-testing.md).
 
+## The look
+
+Maestro is drawn with Bifrost, the design system of its family of applications: `bifrost_ui` in `pubspec.yaml`. One
+rule holds it together. Colour, type, spacing, radii and component styles come from the theme and the tokens, never
+from a value written where it is used:
+
+- colours from `Theme.of(context)`, `BifrostColors.of(context)` and `MaestroThemeTokens.of(context)`;
+- spacing, radii and sizes from `BifrostSpace`, `BifrostRadius` and `BifrostSizes`;
+- code and data (paths, branches, ids, logs) in `maestroMono(context)`, Bifrost's mono.
+
+Dart code imports `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`, and only `lib/app/` and
+the features' `presentation/` import `bifrost_ui`: both are conventions that no check enforces.
+
+The theme files, `lib/app/maestro_theme*.dart` and `lib/app/maestro_terminal_theme.dart`, are where the look is built,
+so they may name colours and styles. Outside them, three files restyle a widget, each for one reason:
+
+- `lib/app/maestro_frame.dart` gives the frame its own measures: the 36 px strips and their buttons, the navigator's
+  compact rows and the dialogs' 440 px cap. Bifrost has one desktop size, 44 px, for everything else.
+- The terminal dock is drawn under Maestro's dark theme in both themes, because a terminal is dark in both.
+- The permanent-delete confirmation's button takes the error colour, because Bifrost has no style for a destructive
+  action.
+
+### The shared pieces
+
+Before drawing something by hand, look for it here, in `lib/app/`:
+
+| File | What it is for |
+| --- | --- |
+| `maestro_theme.dart` | `maestroTheme(brightness)`: Bifrost's theme in Maestro's accent, with Maestro's tokens beside it |
+| `maestro_theme_tokens.dart` | `MaestroThemeTokens`: the frame's fixed measures, its surfaces and the run output's colours |
+| `maestro_terminal_theme.dart` | The embedded terminal's font and colours, dark in both themes |
+| `maestro_frame.dart` | `MaestroPane` (a floating pane), `MaestroStrip`, `MaestroSectionBar` and `MaestroStripButton` (the 36 px bars and their buttons), `MaestroCompactRows` (the navigator's rows), `showMaestroDialog` (every dialog that is a route) and `MaestroDialogFrame` (one a page holds itself, as the recovery codes) |
+| `maestro_feedback.dart` | `MaestroFeedback`: a message told by an icon and words. `MaestroMessageBox`: the same in a box, for a message that stands on its own |
+| `maestro_empty_note.dart` | `MaestroEmptyNote`: an empty state that is one sentence |
+| `maestro_menu_button_face.dart` | `MaestroMenuButtonFace`: the face of a labelled button that opens a menu |
+| `maestro_form_spacing.dart` | `MaestroFormSpacing`: the vertical gaps of a form, between its fields, its actions and its messages |
+| `maestro_mark.dart` | `MaestroMark`: the application's mark, in the title bar and on the sign-in page |
+
+A state is never told by colour alone: give it a `MaestroFeedback`, or an icon beside its words. A look problem that
+every application on Bifrost would have is fixed in Bifrost, not here.
+
+### The guard tests
+
+Three tests in `test/app/theme/` hold the rule, and `flutter test test/app/theme` runs them:
+
+- `no_color_literal_test.dart` fails when a file outside the theme names or derives a colour. Take the colour from the
+  theme; if it is a new one of Maestro's own, name it in a theme file.
+- `one_rule_test.dart` fails when a file outside the theme restyles a widget: a `styleFrom`, a `TextStyle`, a component
+  theme, a style's `WidgetStateProperty`, a typed radius, a typed `fontSize`, `letterSpacing` or `wordSpacing`. Use the
+  theme's style or one of the pieces above. A `copyWith` that only gives a style of the theme another of the theme's
+  colours is fine.
+- `contrast_test.dart` measures each pair of colours Maestro puts together itself, in both themes: 4.5:1 for text, 3:1
+  for an icon or a control's edge. It measures only the pairs in its `_pairs` list, so add a new pair there. If a pair
+  falls short, choose other colours of the theme.
+
+Each test keeps a list of named exceptions with their reasons, and the first two also pin how often each may be used:
+an exception that is no longer needed fails the test too. A new one needs a reason that holds for good. Their
+`pending` lists were for the move onto Bifrost and stay empty.
+
+### Screenshots
+
+`tool/screenshots/` draws the real application over fakes, about sixty states in light and dark at 900 × 640 (the
+smallest window), 1280 × 800 and 1920 × 1080:
+
+```bash
+flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after
+flutter test tool/screenshots/capture_test.dart --dart-define=SHOTS=after --plain-name workbench-project_
+```
+
+The second command draws one state, in its six pictures. `--plain-name` matches any part of a name, so keep the `_`
+after the state: without it, `workbench-project` would draw `workbench-projects` too. The pictures land in
+`build/screenshots/<SHOTS>/`, which Git ignores, as `<state>_<light|dark>_<width>.png`, and `faults.txt` beside them
+counts the layout overflows and errors met while drawing. The harness runs wherever `flutter test` does, with the same
+prerequisites. Use another `SHOTS` name for each side of a before-and-after comparison. They are for looking at, not
+goldens: nothing compares them, and neither `flutter test` nor CI runs the harness. A new screen or state gets an entry
+in `screens.dart`. The format gate does not cover `tool/`, so run `dart format tool` yourself.
+
+### Moving Bifrost, and the icons
+
+Bifrost is pinned to a release tag, the `ref` under `bifrost_ui` in `pubspec.yaml`. To move it, change the tag, run
+`flutter pub get`, commit `pubspec.lock` with it (it records the tag's commit), and update its row in the
+[Dependency inventory](docs/development/dependency-inventory.md). Then run the local gates and capture the screens
+before and after: a new Bifrost can change the look without failing a test.
+
+The icons are copies of the files Bifrost renders into `logos/maestro/dist/`, pinned by
+`test_support/icon_fingerprints.dart`. That folder was added to Bifrost after its 0.3.0 release (commit `a0642fd`), so
+the tag `0.3.0` does not hold it: take the files from a Bifrost checkout that contains that commit. Which file goes
+where, and how to refresh them, is under *Application icon* in
+[Releases and Signing](docs/development/releases-and-signing.md#application-icon).
+
 ## Developing Google sign-in
 
 A mock Heimdall endpoint for development must implement `POST /api/auth/google` and return the standard

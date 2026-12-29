@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maestro/platform/updates/production_update_service.dart';
 
+import '../../test_support/icon_fingerprints.dart';
+
 void main() {
   test('GivenLinuxPackager_WhenProjectionIsMissingOrInvalid_ThenValidationFails', () async {
     final script = File('tooling/packaging/.package_linux_$pid.sh');
@@ -179,58 +181,133 @@ void main() {
     });
   });
 
+  group('The icon set', () {
+    test('GivenTheIconSetCopiedFromBifrost_WhenEachFileIsRead'
+        '_ThenItsLengthAndFingerprintAreBifrosts', () {
+      expect(iconFingerprints.keys.toSet(), iconSources.keys.toSet());
+      for (final MapEntry(key: path, value: pinned)
+          in iconFingerprints.entries) {
+        expect(File(path).existsSync(), isTrue, reason: path);
+        final bytes = File(path).readAsBytesSync();
+        expect(bytes.length, pinned.length, reason: path);
+        expect(fingerprint(bytes), pinned.fnv, reason: path);
+      }
+    });
+
+    test('GivenTheDesignSystemCheckedOutBesideThisRepository'
+        '_WhenEachIconFileIsComparedWithItsSource_ThenTheBytesAreEqual', () {
+      final dist = Directory(bifrostDist);
+      if (!dist.existsSync()) {
+        // Said, not passed in silence: this compared nothing. The pinned
+        // fingerprints above are the guarantee wherever Bifrost is absent,
+        // as on CI.
+        markTestSkipped(
+          'No Bifrost icon set at ${dist.path}: the icons were checked by '
+          'their pinned fingerprints only',
+        );
+        return;
+      }
+
+      for (final MapEntry(key: path, value: source) in iconSources.entries) {
+        final original = File('${dist.path}/$source');
+        expect(original.existsSync(), isTrue, reason: source);
+        expect(
+          File(path).readAsBytesSync(),
+          original.readAsBytesSync(),
+          reason: path,
+        );
+      }
+    });
+
+    test('GivenTheIconsMaestroDrewItself_WhenTheShippedFilesAreRead'
+        '_ThenNoneOfThemRemains', () {
+      for (final path in iconSources.keys) {
+        final bytes = File(path).readAsBytesSync();
+        expect(
+          oldIcons,
+          isNot(contains((length: bytes.length, fnv: fingerprint(bytes)))),
+          reason: path,
+        );
+      }
+      // Its script would draw the old icon over the new one.
+      for (final path in <String>[
+        'tooling/packaging/icons/generate_icons.py',
+        'tooling/packaging/icons/maestro-1024.png',
+      ]) {
+        expect(File(path).existsSync(), isFalse, reason: path);
+      }
+    });
+
+    test('GivenTheWindowsIcon_WhenItsImagesAreListed'
+        '_ThenThereAreTheEightBifrostRenders', () {
+      final ico = File(windowsIcon).readAsBytesSync();
+
+      // An ICO header is: reserved 0, type 1, then the image count, then one
+      // 16-byte entry per image, its width first (0 is 256).
+      expect(ico[0] | ico[1], 0);
+      expect(ico[2] | (ico[3] << 8), 1);
+      final count = ico[4] | (ico[5] << 8);
+      expect(
+        <int>[
+          for (var image = 0; image < count; image++)
+            ico[6 + 16 * image] == 0 ? 256 : ico[6 + 16 * image],
+        ],
+        <int>[16, 20, 24, 32, 40, 48, 64, 256],
+      );
+    });
+
+    test('GivenTheMsixConfiguration_WhenItsLogoIsRead'
+        '_ThenItIsTheNewSquareLogoOfAtLeast1024Pixels', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+
+      expect(pubspec, contains('logo_path: $msixLogo\n'));
+      // Trimming would crop the tile's rounded corners away.
+      expect(pubspec, contains('trim_logo: false'));
+      final (width, height) = pngSize(File(msixLogo).readAsBytesSync());
+      expect(width, height);
+      expect(width, greaterThanOrEqualTo(1024));
+    });
+  });
+
   test(
-    'GivenTheApplicationIcon_WhenInspected_ThenEveryPlatformAssetIsPresent',
+    'GivenTheApplicationIcon_WhenInspected_ThenEveryPlatformReadsItsFile',
     () async {
       // A missing size is invisible until a shell picks exactly that one, so
       // the set is asserted rather than trusted.
-      const sizes = <int>[16, 24, 32, 48, 64, 128, 256, 512, 1024];
-      for (final size in sizes) {
+      for (final size in linuxIconSizes) {
         final png = File('tooling/packaging/icons/maestro-$size.png');
-        expect(
-          await png.exists(),
-          isTrue,
-          reason: '${png.path} must be generated',
-        );
-        expect(await png.length(), greaterThan(0));
+        expect(pngSize(await png.readAsBytes()), (
+          size,
+          size,
+        ), reason: png.path);
       }
 
-      final svg = await File('tooling/packaging/maestro.svg').readAsString();
-      expect(svg, contains('viewBox="0 0 128 128"'));
-      // The mark is the application's own accent, not a stock template colour.
-      expect(svg, contains('#B9C3FF'));
-
-      final ico = await File('windows/runner/resources/app_icon.ico')
-          .readAsBytes();
-      expect(ico.length, greaterThan(0));
-      // An ICO header is: reserved 0, type 1, then the image count.
-      expect(ico[0] | ico[1], 0);
-      expect(ico[2] | (ico[3] << 8), 1);
-      expect(ico[4] | (ico[5] << 8), sizes.length - 2);
+      final svg = await File(linuxScalableIcon).readAsString();
+      expect(svg, contains('viewBox="0 0 64 64"'));
+      // The mark's nodes are Maestro's accent on Bifrost's dark tile.
+      expect(svg, contains('#9f9dff'));
 
       final linuxPackage = await File('tooling/packaging/package_linux.sh')
           .readAsString();
+      expect(linuxPackage, contains('tooling/packaging/maestro.svg'));
       expect(linuxPackage, contains('hicolor/scalable/apps/maestro.svg'));
-      expect(linuxPackage, contains(r'maestro-$size.png'));
-
-      final pubspec = await File('pubspec.yaml').readAsString();
       expect(
-        pubspec,
-        contains('logo_path: tooling/packaging/icons/maestro-1024.png'),
+        linuxPackage,
+        contains(r'tooling/packaging/icons/maestro-$size.png'),
       );
-      // Trimming would crop the tile's rounded corners away.
-      expect(pubspec, contains('trim_logo: false'));
+
+      final desktopEntry = await File('tooling/packaging/maestro.desktop')
+          .readAsString();
+      expect(desktopEntry, contains('Icon=maestro\n'));
+
+      final windowsRunner = await File('windows/runner/Runner.rc')
+          .readAsString();
+      expect(windowsRunner, contains(r'"resources\\app_icon.ico"'));
 
       // The Linux window falls back to the bundled copy wherever no installed
       // icon theme carries the mark, which is every build nobody installed.
-      final bundled = File('assets/icons/maestro.png');
-      expect(
-        await bundled.exists(),
-        isTrue,
-        reason: '${bundled.path} must be generated',
-      );
-      expect(await bundled.length(), greaterThan(0));
-      expect(pubspec, contains('- assets/icons/maestro.png'));
+      final pubspec = await File('pubspec.yaml').readAsString();
+      expect(pubspec, contains('- $bundledIcon'));
 
       final linuxRunner = await File('linux/runner/my_application.cc')
           .readAsString();
@@ -238,6 +315,7 @@ void main() {
       expect(linuxRunner, contains('gtk_window_set_icon_from_file'));
       // The fallback has to name the path the bundle actually ships.
       expect(linuxRunner, contains('"data", "flutter_assets", "assets"'));
+      expect(linuxRunner, contains('"maestro.png"'));
     },
   );
 

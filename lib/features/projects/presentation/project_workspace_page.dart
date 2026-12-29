@@ -1,6 +1,10 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maestro/app/maestro_form_spacing.dart';
+import 'package:maestro/app/maestro_empty_note.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_menu_button_face.dart';
 import 'package:maestro/app/maestro_theme_tokens.dart';
 import 'package:maestro/app/workbench_inspector.dart';
 import 'package:maestro/app/workbench_inspector_model.dart';
@@ -35,41 +39,11 @@ enum _SelectedProjectPane { project, history, startRun }
 
 enum WorkbenchLayoutClass { narrow, medium, wide }
 
-const _desktopDialogConstraints = BoxConstraints(maxWidth: 440);
-const _desktopDialogTitlePadding = EdgeInsets.fromLTRB(
-  20,
-  16,
-  20,
-  MaestroFormSpacing.sectionToControl,
-);
-const _desktopDialogContentPadding = EdgeInsets.fromLTRB(20, 0, 20, 16);
-const _desktopDialogActionsPadding = EdgeInsets.fromLTRB(20, 0, 20, 16);
 const _navigatorFocusOrder = NumericFocusOrder(1);
 const _workspaceFocusOrder = NumericFocusOrder(2);
 const _inspectorFocusOrder = NumericFocusOrder(3);
 const _terminalFocusOrder = NumericFocusOrder(4);
 const _statusFocusOrder = NumericFocusOrder(5);
-
-Widget _compactDesktopDialog({
-  required Key key,
-  required Widget title,
-  required Widget content,
-  required List<Widget> actions,
-}) => Center(
-  child: ConstrainedBox(
-    key: key,
-    constraints: _desktopDialogConstraints,
-    child: AlertDialog(
-      insetPadding: EdgeInsets.zero,
-      titlePadding: _desktopDialogTitlePadding,
-      contentPadding: _desktopDialogContentPadding,
-      actionsPadding: _desktopDialogActionsPadding,
-      title: title,
-      content: content,
-      actions: actions,
-    ),
-  ),
-);
 
 WorkbenchLayoutClass classifyWorkbench(double width) => switch (width) {
   >= 1200 => WorkbenchLayoutClass.wide,
@@ -197,11 +171,13 @@ final class _ProjectWorkspacePageState
     final state = ref.watch(projectControllerProvider);
     _resetProjectPaneWhenSelectionChanges(state.selected?.record.id);
     _publishWorkspaceLabel(_workspaceLabel(state));
-    final sidebar = _WorkbenchSidebar(
-      state: state,
-      destination: _destination,
-      onDestinationSelected: _selectDestination,
-      onProjectSelected: _selectProject,
+    final sidebar = MaestroCompactRows(
+      child: _WorkbenchSidebar(
+        state: state,
+        destination: _destination,
+        onDestinationSelected: _selectDestination,
+        onProjectSelected: _selectProject,
+      ),
     );
     final projectContent = _ProjectWorkspaceMain(
       actorId: widget.actorId,
@@ -374,7 +350,7 @@ final class _ProjectWorkspacePageState
               value: _availabilityLabel(selected.availability),
               status: available
                   ? WorkbenchInspectorStatus.success
-                  : WorkbenchInspectorStatus.error,
+                  : WorkbenchInspectorStatus.warning,
             ),
             WorkbenchInspectorField(
               label: 'Path',
@@ -464,45 +440,22 @@ final class _ProjectWorkbench extends StatelessWidget {
     final tokens = MaestroThemeTokens.of(context);
     return Scaffold(
       key: scaffoldKey,
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                FocusTraversalOrder(
-                  order: _navigatorFocusOrder,
-                  child: SizedBox(
-                    key: const Key('workbench-navigator'),
-                    width: tokens.navigatorWidth,
-                    child: navigator,
-                  ),
-                ),
-                Expanded(child: _workspaceRegion(context, canInspect: false)),
-                FocusTraversalOrder(
-                  order: _inspectorFocusOrder,
-                  child: SizedBox(
-                    key: const Key('workbench-inspector'),
-                    width: tokens.inspectorWidth,
-                    child: _WorkbenchInspectorSurface(
-                      snapshot: inspectorSnapshot,
-                    ),
-                  ),
-                ),
-              ],
+      backgroundColor: BifrostColors.of(context).ground,
+      body: _panes(<Widget>[
+        _navigatorPane(context),
+        Expanded(child: _workspaceRegion(context, canInspect: false)),
+        FocusTraversalOrder(
+          order: _inspectorFocusOrder,
+          child: SizedBox(
+            key: const Key('workbench-inspector'),
+            width: tokens.inspectorWidth,
+            child: MaestroPane(
+              child: _WorkbenchInspectorSurface(snapshot: inspectorSnapshot),
             ),
           ),
-          FocusTraversalOrder(
-            order: _statusFocusOrder,
-            child: WorkbenchStatusBar(
-              key: const Key('workbench-status-bar'),
-              projectName: projectName,
-              projectStatus: projectStatus,
-              terminalShortcut: 'Ctrl+` Terminal',
-              trailing: statusTrailing,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ]),
+      bottomNavigationBar: _statusStrip(),
     );
   }
 
@@ -511,6 +464,7 @@ final class _ProjectWorkbench extends StatelessWidget {
     final isNarrow = !showNavigator;
     return Scaffold(
       key: scaffoldKey,
+      backgroundColor: BifrostColors.of(context).ground,
       drawer: isNarrow && destination == _WorkbenchDestination.tasks
           ? Drawer(child: navigator)
           : null,
@@ -522,68 +476,86 @@ final class _ProjectWorkbench extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: isNarrow
-          ? FocusTraversalOrder(
-              order: _navigatorFocusOrder,
-              child: NavigationBar(
-                selectedIndex: destination.index,
-                onDestinationSelected: (index) =>
-                    onDestinationSelected(_WorkbenchDestination.values[index]),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.folder_outlined),
-                    label: 'Tasks',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.account_tree_outlined),
-                    label: 'Automations',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.monitor_heart_outlined),
-                    label: 'Health',
-                  ),
-                ],
-              ),
-            )
-          : null,
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Row(
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                if (showNavigator)
-                  FocusTraversalOrder(
-                    order: _navigatorFocusOrder,
-                    child: SizedBox(
-                      key: const Key('workbench-navigator'),
-                      width: tokens.navigatorWidth,
-                      child: navigator,
+                _statusStrip(),
+                FocusTraversalOrder(
+                  order: _navigatorFocusOrder,
+                  child: NavigationBar(
+                    selectedIndex: destination.index,
+                    onDestinationSelected: (index) => onDestinationSelected(
+                      _WorkbenchDestination.values[index],
                     ),
-                  ),
-                Expanded(
-                  child: _workspaceRegion(
-                    context,
-                    canInspect: true,
-                    canOpenNavigator:
-                        isNarrow && destination == _WorkbenchDestination.tasks,
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.folder_outlined),
+                        label: 'Tasks',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.account_tree_outlined),
+                        label: 'Automations',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.monitor_heart_outlined),
+                        label: 'Health',
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
+            )
+          : _statusStrip(),
+      body: _panes(<Widget>[
+        if (showNavigator) _navigatorPane(context),
+        Expanded(
+          child: _workspaceRegion(
+            context,
+            canInspect: true,
+            canOpenNavigator:
+                isNarrow && destination == _WorkbenchDestination.tasks,
           ),
-          FocusTraversalOrder(
-            order: _statusFocusOrder,
-            child: WorkbenchStatusBar(
-              key: const Key('workbench-status-bar'),
-              projectName: projectName,
-              projectStatus: projectStatus,
-              terminalShortcut: 'Ctrl+` Terminal',
-              trailing: statusTrailing,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
+
+  /// The panes side by side on the ground, Bifrost's panel gap between them
+  /// and at the window's sides.
+  ///
+  /// There is no gap above and below: the title bar and the status strip are
+  /// ground themselves, and in the smallest window with the terminal open
+  /// the workflow editor needs all the height between them.
+  Widget _panes(List<Widget> panes) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: BifrostSizes.panelGap),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BifrostSizes.panelGap,
+      children: panes,
+    ),
+  );
+
+  Widget _navigatorPane(BuildContext context) => FocusTraversalOrder(
+    order: _navigatorFocusOrder,
+    child: SizedBox(
+      key: const Key('workbench-navigator'),
+      width: MaestroThemeTokens.of(context).navigatorWidth,
+      child: MaestroPane(child: navigator),
+    ),
+  );
+
+  /// The status strip, in the `Scaffold`'s bottom slot, above which a snack
+  /// bar floats.
+  Widget _statusStrip() => FocusTraversalOrder(
+    order: _statusFocusOrder,
+    child: WorkbenchStatusBar(
+      key: const Key('workbench-status-bar'),
+      projectName: projectName,
+      projectStatus: projectStatus,
+      terminalShortcut: 'Ctrl+` Terminal',
+      trailing: statusTrailing,
+    ),
+  );
 
   Widget _workspaceRegion(
     BuildContext context, {
@@ -631,65 +603,50 @@ final class _WorkbenchWorkspace extends StatelessWidget {
         destination == _WorkbenchDestination.tasks && projectName != null
         ? '$destinationLabel · $projectName'
         : '$destinationLabel workspace';
-    return Material(
-      key: const Key('workbench-workspace'),
-      color: tokens.workspaceSurface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: tokens.subtleBorder),
-            right: BorderSide(color: tokens.subtleBorder),
-          ),
-        ),
+    return MaestroPane(
+      child: Material(
+        key: const Key('workbench-workspace'),
+        color: tokens.workspaceSurface,
         child: Column(
           children: <Widget>[
-            SizedBox(
-              height: tokens.toolbarHeight,
-              child: Row(
+            MaestroSectionBar(
+              title: Row(
                 children: <Widget>[
-                  if (canOpenNavigator)
+                  if (canOpenNavigator) ...<Widget>[
                     FocusTraversalOrder(
                       order: _navigatorFocusOrder,
                       child: Semantics(
                         label: 'Show project navigator',
                         button: true,
-                        child: IconButton(
+                        child: MaestroStripButton(
                           tooltip: 'Show project navigator',
                           onPressed: onShowNavigator,
-                          icon: const Icon(Icons.menu, size: 18),
+                          icon: Icons.menu,
                         ),
                       ),
                     ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      contextLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                  ),
-                  if (canInspect)
-                    FocusTraversalOrder(
-                      order: _inspectorFocusOrder,
-                      child: Semantics(
-                        label: 'Show context inspector',
-                        button: true,
-                        child: IconButton(
-                          tooltip: 'Show context inspector',
-                          onPressed: onShowInspector,
-                          icon: const Icon(
-                            Icons.view_sidebar_outlined,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 4),
+                    const SizedBox(width: BifrostSpace.s8),
+                  ],
+                  Expanded(child: Text(contextLabel)),
                 ],
               ),
+              actions: <Widget>[
+                if (canInspect)
+                  FocusTraversalOrder(
+                    order: _inspectorFocusOrder,
+                    child: Semantics(
+                      label: 'Show context inspector',
+                      button: true,
+                      child: MaestroStripButton(
+                        tooltip: 'Show context inspector',
+                        onPressed: onShowInspector,
+                        icon: Icons.view_sidebar_outlined,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            Divider(height: 1, color: tokens.subtleBorder),
+            const Divider(),
             Expanded(
               child: FocusTraversalOrder(
                 order: _workspaceFocusOrder,
@@ -785,7 +742,6 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final tokens = MaestroThemeTokens.of(context);
     final query = _query.trim().toLowerCase();
     final projects = query.isEmpty
@@ -807,7 +763,7 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: BifrostSpace.s8),
             _WorkbenchDestinationTile(
               label: 'Tasks',
               icon: Icons.task_alt_outlined,
@@ -830,40 +786,40 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
               onTap: () =>
                   widget.onDestinationSelected(_WorkbenchDestination.health),
             ),
-            Divider(height: 16, color: tokens.subtleBorder),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text('PROJECTS', style: theme.textTheme.labelLarge),
+            const Divider(height: BifrostSpace.s16),
+            MaestroSectionBar(
+              title: const Text('PROJECTS'),
+              actions: <Widget>[
+                Semantics(
+                  label: 'Register project',
+                  button: true,
+                  child: MaestroStripButton(
+                    tooltip: 'Register project',
+                    onPressed:
+                        widget.state.status == ProjectWorkspaceStatus.loading
+                        ? null
+                        : () => _ProjectSidebarActions.showRegistrationDialog(
+                            context,
+                            ref,
+                          ),
+                    icon: Icons.add,
                   ),
-                  Semantics(
-                    label: 'Register project',
-                    button: true,
-                    child: IconButton(
-                      tooltip: 'Register project',
-                      onPressed:
-                          widget.state.status == ProjectWorkspaceStatus.loading
-                          ? null
-                          : () => _ProjectSidebarActions.showRegistrationDialog(
-                              context,
-                              ref,
-                            ),
-                      icon: const Icon(Icons.add),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              // The field's label stands on its edge, half above it.
+              padding: const EdgeInsets.fromLTRB(
+                BifrostSpace.s12,
+                BifrostSpace.s8,
+                BifrostSpace.s12,
+                BifrostSpace.s8,
+              ),
               child: TextField(
                 key: const Key('project-search'),
                 decoration: const InputDecoration(
                   labelText: 'Search projects',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  isDense: true,
+                  prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (value) => setState(() => _query = value),
               ),
@@ -874,19 +830,14 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
               child: ListView(
                 children: <Widget>[
                   if (projects.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        query.isEmpty
-                            ? 'No active projects.'
-                            : 'No matching active projects.',
-                      ),
+                    _SidebarNote(
+                      query.isEmpty
+                          ? 'No active projects.'
+                          : 'No matching active projects.',
                     )
                   else
                     for (final project in projects)
                       ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
                         selected:
                             widget.state.selected?.record.id ==
                             project.record.id,
@@ -896,41 +847,38 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                             : const Text('Unavailable'),
                         trailing: project.folderActionsEnabled
                             ? null
-                            : const Icon(Icons.warning_amber_rounded),
+                            : Icon(
+                                BifrostTone.warning.icon,
+                                color: BifrostTone.warning.colorIn(
+                                  BifrostColors.of(context),
+                                ),
+                              ),
                         onTap:
                             widget.state.status ==
                                 ProjectWorkspaceStatus.loading
                             ? null
                             : () => widget.onProjectSelected(project.record.id),
                       ),
-                  Divider(height: 16, color: tokens.subtleBorder),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Text('Deleted projects'),
-                  ),
+                  const Divider(height: BifrostSpace.s16),
+                  const MaestroSectionBar(title: Text('Deleted projects')),
                   if (deletedProjects.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      child: Text(
-                        query.isEmpty
-                            ? 'No deleted projects.'
-                            : 'No matching deleted projects.',
-                      ),
+                    _SidebarNote(
+                      query.isEmpty
+                          ? 'No deleted projects.'
+                          : 'No matching deleted projects.',
                     )
                   else
                     for (final project in deletedProjects)
                       ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
                         title: Text(project.name),
                         subtitle: const Text('Maestro metadata retained'),
-                        trailing: Wrap(
-                          spacing: 0,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Semantics(
                               label: 'Restore ${project.name}',
                               button: true,
-                              child: IconButton(
+                              child: MaestroStripButton(
                                 tooltip: 'Restore ${project.name}',
                                 onPressed:
                                     widget.state.status ==
@@ -941,13 +889,13 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                                             projectControllerProvider.notifier,
                                           )
                                           .restore(project.id),
-                                icon: const Icon(Icons.restore),
+                                icon: Icons.restore,
                               ),
                             ),
                             Semantics(
                               label: 'Permanently delete ${project.name}',
                               button: true,
-                              child: IconButton(
+                              child: MaestroStripButton(
                                 tooltip: 'Permanently delete ${project.name}',
                                 onPressed:
                                     widget.state.status ==
@@ -960,7 +908,7 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
                                             project.id,
                                             project.name,
                                           ),
-                                icon: const Icon(Icons.delete_forever_outlined),
+                                icon: Icons.delete_forever_outlined,
                               ),
                             ),
                           ],
@@ -974,6 +922,26 @@ final class _WorkbenchSidebarState extends ConsumerState<_WorkbenchSidebar> {
       ),
     );
   }
+}
+
+/// What one of the navigator's lists says when it has no row.
+final class _SidebarNote extends StatelessWidget {
+  const _SidebarNote(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: BifrostSpace.s16,
+      vertical: BifrostSpace.s8,
+    ),
+    child: Text(
+      words,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
 }
 
 final class _WorkbenchDestinationTile extends StatelessWidget {
@@ -992,8 +960,6 @@ final class _WorkbenchDestinationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
       selected: selected,
       leading: Icon(icon),
       title: Text(label),
@@ -1011,11 +977,11 @@ final class _ProjectSidebarActions {
     String projectId,
     String projectName,
   ) async {
-    final decision = await showDialog<PermanentDeletionDecision>(
+    final decision = await showMaestroDialog<PermanentDeletionDecision>(
       context: context,
-      builder: (context) => _compactDesktopDialog(
+      builder: (context) => BifrostDialogLayout(
         key: const Key('permanent-delete-project-dialog'),
-        title: Text('Permanently delete $projectName metadata?'),
+        title: 'Permanently delete $projectName metadata?',
         content: const Text(
           'Affected Maestro records: the project metadata and its lifecycle '
           'audit relationship. Associated workflow links are removed, while '
@@ -1053,7 +1019,7 @@ final class _ProjectSidebarActions {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    await showDialog<void>(
+    await showMaestroDialog<void>(
       context: context,
       builder: (_) => _RegistrationDialog(
         onRegister: (name) =>
@@ -1083,9 +1049,9 @@ final class _RegistrationDialogState extends State<_RegistrationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return _compactDesktopDialog(
+    return BifrostDialogLayout(
       key: const Key('register-project-dialog'),
-      title: const Text('Register project'),
+      title: 'Register project',
       content: Semantics(
         textField: true,
         label: 'Project name',
@@ -1162,27 +1128,20 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
         children: <Widget>[
           Expanded(
             child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Text('Select a project from the sidebar to begin.'),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed:
-                            state.status == ProjectWorkspaceStatus.loading
-                            ? null
-                            : () =>
-                                  _ProjectSidebarActions.showRegistrationDialog(
-                                    context,
-                                    ref,
-                                  ),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Project'),
-                      ),
-                    ],
+              // The terminal can leave less room than large text needs.
+              child: SingleChildScrollView(
+                child: MaestroEmptyNote(
+                  icon: Icons.folder_outlined,
+                  message: 'Select a project from the sidebar to begin.',
+                  action: FilledButton.icon(
+                    onPressed: state.status == ProjectWorkspaceStatus.loading
+                        ? null
+                        : () => _ProjectSidebarActions.showRegistrationDialog(
+                            context,
+                            ref,
+                          ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Project'),
                   ),
                 ),
               ),
@@ -1193,7 +1152,7 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
               constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
               child: SingleChildScrollView(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
                   child: _ProjectLifecycleMessage(feedback: feedback),
                 ),
               ),
@@ -1203,7 +1162,7 @@ final class _WorkbenchEmptyState extends ConsumerWidget {
               constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
               child: SingleChildScrollView(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(BifrostSpace.s16),
                   child: _ProjectFailureMessage(failure: failure),
                 ),
               ),
@@ -1237,42 +1196,41 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = state.selected!;
     return ListView(
-      padding: const EdgeInsets.all(24),
+      // The pane is a panel gap in from its neighbour, so its content is as
+      // far from that as it was when the panes touched.
+      padding: const EdgeInsets.all(BifrostSpace.s16),
       children: <Widget>[
         Text(
           selected.record.name,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 8),
-        SelectableText(selected.record.folderPath),
-        const SizedBox(height: 16),
+        const SizedBox(height: BifrostSpace.s8),
+        SelectableText(selected.record.folderPath, style: maestroMono(context)),
+        const SizedBox(height: BifrostSpace.s16),
         LayoutBuilder(
           builder: (context, constraints) {
             final fullWidth = MediaQuery.sizeOf(context).width < 720;
-            final projectTools = _projectToolsAction(
-              context,
-              fullWidth: fullWidth,
-            );
+            final projectTools = _projectToolsAction(fullWidth: fullWidth);
             final startRun = _startRunAction(selected, fullWidth: fullWidth);
             if (fullWidth) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   projectTools,
-                  const SizedBox(height: 8),
+                  const SizedBox(height: BifrostSpace.s8),
                   startRun,
                 ],
               );
             }
             return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: BifrostSpace.s8,
+              runSpacing: BifrostSpace.s8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[projectTools, startRun],
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: BifrostSpace.s16),
         if (pane == _SelectedProjectPane.history) ...<Widget>[
           if (historyBuilder != null)
             historyBuilder!(context, actorId, selected.record),
@@ -1303,30 +1261,44 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                       child: Text('Move to Deleted'),
                     ),
                   ],
-              child: const Chip(
-                avatar: Icon(Icons.more_horiz),
-                label: Text('Project lifecycle actions'),
+              borderRadius: MaestroMenuButtonFace.corners,
+              child: MaestroMenuButtonFace(
+                icon: Icons.more_horiz,
+                label: 'Project lifecycle actions',
+                enabled: state.status != ProjectWorkspaceStatus.loading,
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: BifrostSpace.s16),
           if (!selected.folderActionsEnabled) ...<Widget>[
-            const Text('Unavailable'),
-            Text(selected.remediation),
-            const SizedBox(height: 12),
-            Semantics(
-              label: 'Refresh selected project',
-              button: true,
-              child: OutlinedButton.icon(
-                onPressed: state.status == ProjectWorkspaceStatus.loading
-                    ? null
-                    : () => ref
-                          .read(projectControllerProvider.notifier)
-                          .refreshSelected(),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh'),
+            MaestroFeedback(
+              tone: BifrostTone.warning,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text('Unavailable'),
+                  Text(selected.remediation),
+                ],
               ),
             ),
+            const SizedBox(height: BifrostSpace.s12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                label: 'Refresh selected project',
+                button: true,
+                child: OutlinedButton.icon(
+                  onPressed: state.status == ProjectWorkspaceStatus.loading
+                      ? null
+                      : () => ref
+                            .read(projectControllerProvider.notifier)
+                            .refreshSelected(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Refresh'),
+                ),
+              ),
+            ),
+            const SizedBox(height: BifrostSpace.s16),
           ],
           if (state.failure case final failure?
               when !{
@@ -1336,12 +1308,12 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
                 ProjectFailureCategory.notGitRoot,
                 ProjectFailureCategory.folderTransient,
               }.contains(failure.category)) ...<Widget>[
-            const SizedBox(height: 16),
-            _ProjectFailureMessage(failure: failure),
+            _compactRunPanel(_ProjectFailureMessage(failure: failure)),
+            const SizedBox(height: BifrostSpace.s16),
           ],
           if (state.lifecycleFeedback case final feedback?) ...<Widget>[
-            const SizedBox(height: 16),
-            _ProjectLifecycleMessage(feedback: feedback),
+            _compactRunPanel(_ProjectLifecycleMessage(feedback: feedback)),
+            const SizedBox(height: BifrostSpace.s16),
           ],
           Semantics(
             label: selected.folderActionsEnabled
@@ -1369,7 +1341,7 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
     );
   }
 
-  Widget _projectToolsAction(BuildContext context, {required bool fullWidth}) {
+  Widget _projectToolsAction({required bool fullWidth}) {
     return PopupMenuButton<_SelectedProjectPane>(
       tooltip: 'Project tools',
       enabled: state.status != ProjectWorkspaceStatus.loading,
@@ -1380,34 +1352,13 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
           child: Text('History & audit'),
         ),
       ],
-      child: fullWidth
-          ? SizedBox(
-              height: 44,
-              width: double.infinity,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(Icons.build_outlined),
-                    SizedBox(width: 8),
-                    Text('Project tools'),
-                  ],
-                ),
-              ),
-            )
-          : const Chip(
-              avatar: Icon(Icons.build_outlined),
-              label: Text('Project tools'),
-            ),
+      borderRadius: MaestroMenuButtonFace.corners,
+      child: MaestroMenuButtonFace(
+        icon: Icons.build_outlined,
+        label: 'Project tools',
+        enabled: state.status != ProjectWorkspaceStatus.loading,
+        fullWidth: fullWidth,
+      ),
     );
   }
 
@@ -1422,9 +1373,7 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
       icon: const Icon(Icons.play_arrow),
       label: const Text('Start run'),
     );
-    return fullWidth
-        ? SizedBox(width: double.infinity, height: 44, child: button)
-        : button;
+    return fullWidth ? SizedBox(width: double.infinity, child: button) : button;
   }
 
   Future<void> _confirmSoftDeletion(
@@ -1433,11 +1382,11 @@ final class _SelectedProjectWorkspace extends ConsumerWidget {
     SourcePreservationDecision requested,
   ) async {
     if (requested != SourcePreservationDecision.confirmed) return;
-    final decision = await showDialog<SourcePreservationDecision>(
+    final decision = await showMaestroDialog<SourcePreservationDecision>(
       context: context,
-      builder: (context) => _compactDesktopDialog(
+      builder: (context) => BifrostDialogLayout(
         key: const Key('soft-delete-project-dialog'),
-        title: const Text('Move project metadata to Deleted?'),
+        title: 'Move project metadata to Deleted?',
         content: const Text(
           'Affected Maestro records: this project metadata and its lifecycle '
           'state. The source folder and files will remain untouched.',
@@ -1470,40 +1419,24 @@ final class _ProjectLifecycleMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = MaestroThemeTokens.of(context);
     return Semantics(
       container: true,
       liveRegion: true,
       label: _announcement,
       child: ExcludeSemantics(
-        child: DecoratedBox(
-          key: const Key('project-lifecycle-feedback'),
-          decoration: BoxDecoration(
-            color: feedback.isSuccess
-                ? theme.colorScheme.secondaryContainer
-                : theme.colorScheme.errorContainer,
-            border: Border(
-              left: BorderSide(
-                color: feedback.isSuccess ? tokens.success : tokens.destructive,
-                width: 3,
-              ),
-            ),
-            borderRadius: BorderRadius.circular(tokens.smallRadius),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(feedback.message),
-                if (feedback.remediation case final remediation?)
-                  Text(remediation),
-                for (final label in feedback.activeRunLabels) Text(label),
-                if (feedback.hasAdditionalActiveRuns)
-                  const Text('Additional active runs are not shown.'),
-              ],
-            ),
+        child: MaestroMessageBox(
+          boxKey: const Key('project-lifecycle-feedback'),
+          tone: feedback.isSuccess ? BifrostTone.success : BifrostTone.error,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(feedback.message),
+              if (feedback.remediation case final remediation?)
+                Text(remediation),
+              for (final label in feedback.activeRunLabels) Text(label),
+              if (feedback.hasAdditionalActiveRuns)
+                const Text('Additional active runs are not shown.'),
+            ],
           ),
         ),
       ),
@@ -1529,22 +1462,13 @@ final class _ProjectFailureMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = MaestroThemeTokens.of(context);
     return Semantics(
       liveRegion: true,
       label: 'Project error',
-      child: DecoratedBox(
-        key: const Key('project-error-feedback'),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer,
-          border: Border(left: BorderSide(color: tokens.destructive, width: 3)),
-          borderRadius: BorderRadius.circular(tokens.smallRadius),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text('${failure.message}\n${failure.remediation}'),
-        ),
+      child: MaestroMessageBox(
+        boxKey: const Key('project-error-feedback'),
+        tone: BifrostTone.error,
+        child: Text('${failure.message}\n${failure.remediation}'),
       ),
     );
   }

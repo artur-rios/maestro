@@ -1,4 +1,8 @@
+import 'package:bifrost_ui/bifrost_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maestro/app/maestro_feedback.dart';
+import 'package:maestro/app/maestro_frame.dart';
+import 'package:maestro/app/maestro_theme.dart';
 import 'package:maestro/features/delivery/domain/delivery_record.dart';
 import 'package:maestro/features/delivery/presentation/delivery_controller.dart';
 import 'package:maestro/features/delivery/presentation/delivery_panel.dart';
@@ -31,9 +35,107 @@ void main() {
     expect(find.byKey(const Key('delivery-merge-commit')), findsOneWidget);
     expect(find.textContaining('completed'), findsOneWidget);
   });
+
+  testWidgets('GivenTheDelivery_WhenDrawn_ThenItsBarIsASectionBarOf36Pixels', (
+    tester,
+  ) async {
+    await _pump(tester, _Repository());
+
+    final bar = find.ancestor(
+      of: find.text('Delivery'),
+      matching: find.byType(MaestroSectionBar),
+    );
+    expect(bar, findsOneWidget);
+    expect(tester.getSize(bar).height, 36);
+  });
+
+  testWidgets('GivenAMergedDelivery_WhenShown_ThenItsMergeCommitIsInMono', (
+    tester,
+  ) async {
+    await _pump(tester, _Repository()..record = _record());
+
+    final line = tester.widget<RichText>(
+      find.descendant(
+        of: find.byKey(const Key('delivery-merge-commit')),
+        matching: find.byType(RichText),
+      ),
+    );
+    final mono = <String>[];
+    line.text.visitChildren((span) {
+      if (span is TextSpan &&
+          span.style?.fontFamily == BifrostTextStyles.mono.fontFamily) {
+        mono.add(span.text!);
+      }
+      return true;
+    });
+    expect(line.text.toPlainText(), 'Merge commit: merge');
+    expect(mono, <String>['merge']);
+  });
+
+  for (final (name, record, failing, tone)
+      in <(String, DeliveryRecord?, bool, BifrostTone)>[
+        ('NoEvidence', null, false, BifrostTone.neutral),
+        ('AMergedDelivery', _record(), false, BifrostTone.success),
+        (
+          'RequestedChanges',
+          _record(
+            completed: false,
+            review: DeliveryReviewOutcome.requestedChanges,
+          ),
+          false,
+          BifrostTone.warning,
+        ),
+        (
+          'AnOpenDelivery',
+          _record(completed: false),
+          false,
+          BifrostTone.warning,
+        ),
+        ('EvidenceThatCannotBeRead', null, true, BifrostTone.error),
+      ]) {
+    testWidgets(
+      'Given${name}_WhenShown_ThenTheStatusHasItsTonesIconAndIsAnnounced',
+      (tester) async {
+        await _pump(
+          tester,
+          _Repository()
+            ..record = record
+            ..failing = failing,
+        );
+
+        final status = find.byKey(const Key('delivery-status'));
+        final feedback = find.ancestor(
+          of: status,
+          matching: find.byType(MaestroFeedback),
+        );
+        expect(feedback, findsOneWidget);
+        expect(tester.widget<MaestroFeedback>(feedback).tone, tone);
+        expect(
+          tester.getSemantics(status).flagsCollection.isLiveRegion,
+          isTrue,
+        );
+      },
+    );
+  }
 }
 
-DeliveryRecord _record() => DeliveryRecord(
+Future<void> _pump(WidgetTester tester, _Repository repository) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: maestroTheme(Brightness.light),
+      home: DeliveryPanel(
+        runId: 'run-1',
+        createController: () => DeliveryController(repository: repository),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+DeliveryRecord _record({
+  bool completed = true,
+  DeliveryReviewOutcome review = DeliveryReviewOutcome.approved,
+}) => DeliveryRecord(
   runId: 'run-1',
   repository: 'acme/app',
   issueNumber: 7,
@@ -42,7 +144,7 @@ DeliveryRecord _record() => DeliveryRecord(
   pullRequestNumber: 7,
   pullRequestUrl: 'https://github.com/acme/app/pull/7',
   reviewerIdentity: 'reviewer',
-  reviewOutcome: DeliveryReviewOutcome.approved,
+  reviewOutcome: review,
   findings: const <String>[],
   mergeCommit: 'merge',
   issueClosed: true,
@@ -51,13 +153,15 @@ DeliveryRecord _record() => DeliveryRecord(
   remediation: null,
   createdAt: DateTime.utc(2026),
   updatedAt: DateTime.utc(2026),
-  completedAt: DateTime.utc(2026),
+  completedAt: completed ? DateTime.utc(2026) : null,
 );
 
 final class _Repository implements DeliveryRecordRepository {
   DeliveryRecord? record;
+  bool failing = false;
   @override
-  Future<DeliveryRecord?> findByRunId(String runId) async => record;
+  Future<DeliveryRecord?> findByRunId(String runId) async =>
+      failing ? throw StateError('read') : record;
   @override
   Future<void> save(DeliveryRecord record) async {}
 }
