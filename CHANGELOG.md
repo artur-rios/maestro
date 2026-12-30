@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Windows installer is compiled with Inno Setup 6.7.4, the latest release of its line, instead of 6.7.1.
 - Maestro has a new look, in light and dark, on Bifrost, the design system it shares with its sibling applications: its
   colours, its typefaces (Geist, and JetBrains Mono for paths, branches, ids and logs), and larger buttons. What each
   screen does, says and asks has not changed.

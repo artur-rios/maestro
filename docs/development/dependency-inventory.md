@@ -18,10 +18,10 @@
 - CI: Jenkins ran the `analyze-test` and `linux-platform` checks on this commit
   and both passed.
 - Pub graph: `pubspec.lock` was compared with pub.dev for each of its 145 hosted
-  packages. 140 are at their latest stable release. One direct dependency,
-  `sqlite3`, is one patch release behind a version published after the lock file
-  was last resolved. Four transitive packages (`cross_file`, `equatable`,
-  `material_color_utilities`, `test_api`) are below pub.dev's latest stable;
+  packages. 141 are at their latest stable release (`sqlite3` 3.9.5, published
+  later that day, was taken afterwards). Four transitive packages (`cross_file`,
+  `equatable`, `material_color_utilities`, `test_api`) are below pub.dev's latest
+  stable;
   each is held there by the constraint of a locked package or of the Flutter
   SDK, as the comparison table below shows. `pubspec.yaml` has no
   `dependency_overrides`.
@@ -57,7 +57,7 @@
 | path | 1.9.1 | 1.9.1 | 1.9.1 | [pub.dev 1.9.1](https://pub.dev/packages/path/versions/1.9.1) | Current resolved version is latest stable. |
 | path_provider | 2.1.7 | 2.1.7 | 2.1.7 | [pub.dev 2.1.7](https://pub.dev/packages/path_provider/versions/2.1.7) | Current resolved version is latest stable. |
 | sodium | 4.1.5+4 | 4.1.5+4 | 4.1.5+4 | [pub.dev 4.1.5+4](https://pub.dev/packages/sodium/versions/4.1.5+4) | Current resolved version is latest stable. |
-| sqlite3 | 3.9.4 | 3.9.5 | 3.9.4 | [pub.dev 3.9.4](https://pub.dev/packages/sqlite3/versions/3.9.4), [pub.dev 3.9.5](https://pub.dev/packages/sqlite3/versions/3.9.5) | 3.9.5 was published on 2026-12-30 at 11:38 UTC, after `pubspec.lock` was last resolved (commit `eba0a1f`, 2026-12-30 05:22 UTC). `pubspec.yaml`'s `^3.9.1` admits it; nothing in the repository holds it back. |
+| sqlite3 | 3.9.5 | 3.9.5 | 3.9.5 | [pub.dev 3.9.5](https://pub.dev/packages/sqlite3/versions/3.9.5) | Current resolved version is latest stable. |
 | url_launcher | 6.3.3 | 6.3.3 | 6.3.3 | [pub.dev 6.3.3](https://pub.dev/packages/url_launcher/versions/6.3.3) | Current resolved version is latest stable. |
 | uuid | 4.7.0 | 4.7.0 | 4.7.0 | [pub.dev 4.7.0](https://pub.dev/packages/uuid/versions/4.7.0) | Current resolved version is latest stable. |
 | win32 | 6.4.0 | 6.4.0 | 6.4.0 | [pub.dev 6.4.0](https://pub.dev/packages/win32/versions/6.4.0) | Current resolved version is latest stable. |
@@ -209,12 +209,11 @@
 in `pubspec.lock` was compared with the latest stable version pub.dev's package
 API reports, and for each package that is behind, the constraints of the locked
 packages that depend on it were read from pub.dev, and those of the Flutter SDK
-packages from the Flutter 3.50.4 sources. Five packages are behind: one direct
-dependency and four transitive packages. Maestro uses no `dependency_overrides`.
+packages from the Flutter 3.50.4 sources. Four packages are behind, all
+transitive. Maestro uses no `dependency_overrides`.
 
 | Package | Kind | Current | Latest stable | Constraint found | Disposition |
 | --- | --- | --- | --- | --- | --- |
-| sqlite3 | direct | 3.9.4 | 3.9.5 | `pubspec.yaml` `^3.9.1`; drift 2.36.0 `^3.4.0`; drift_dev 2.36.0 and drift_flutter 0.3.1 `^3.0.0` | Not held back: 3.9.5 was published after the lock file was last resolved. |
 | cross_file | transitive | 0.3.5+5 | 0.4.1 | file_selector_platform_interface 2.7.0 `^0.3.0`; file_selector_linux 0.9.4+1, file_selector_macos 0.9.5+2 and file_selector_windows 0.9.3+6 `^0.3.1` | Held below 0.4 by locked packages that are themselves at their latest stable. |
 | equatable | transitive | 2.1.0 | 3.0.0 | xterm 4.0.0 `^2.0.3` | Held below 3.0 by a direct dependency that is itself at its latest stable. |
 | material_color_utilities | transitive | 0.13.0 | 0.13.1 | Flutter 3.50.4's `flutter` package pins `0.13.0` ([packages/flutter/pubspec.yaml](https://github.com/flutter/flutter/blob/3.50.4/packages/flutter/pubspec.yaml)) | SDK-constrained transitive exception. |
@@ -261,7 +260,7 @@ Both workflows (`ci.yml` and `release-windows.yml`) run on the `windows-2025` Gi
 | actions/upload-artifact | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` (v7.0.2) | v7.0.2 (v7) | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | [release](https://github.com/actions/upload-artifact/releases/tag/v7.0.2), [v7 tag API](https://api.github.com/repos/actions/upload-artifact/git/ref/tags/v7) | Current immutable revision is the commit of the latest stable release tag; the v7 major tag resolves to the same commit. |
 | appimagetool x86_64 | 1.9.1 asset; SHA-256 `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0` | 1.9.1 | 1.9.1 asset; SHA-256 `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0` | [1.9.1 release asset](https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage) | Current packaging uses the immutable stable release asset and verifies its published digest. |
 | PowerShell linux-x64 | 7.7.1 archive; SHA-256 `a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb` | 7.7.1 | 7.7.1 archive; SHA-256 `a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb` | [7.7.1 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.1) | `ci/pwsh.sh` fetches it because the Windows packaging tests need `pwsh` and the CI image has none; the pinned digest is the release asset's published one. |
-| Inno Setup | 6.7.1 installer; SHA-256 `4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0` | 7.1.1 | 6.7.1 installer; SHA-256 `4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0` | [6.7.1 release asset](https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe), [7.1.1 release](https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1) | `tooling/packaging/windows/install_inno_setup.ps1` has pinned this installer and its published digest since 2026-08-11 (commit `acf351f`). Newer stable releases exist (6.7.4 on the 6.x line, 7.1.1 overall). The repository records no reason for staying on 6.7.1, and the script carries no `# renovate:` annotation. |
+| Inno Setup | 6.7.4 installer; SHA-256 `a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c` | 7.1.1 (6.7.4 on the 6.x line) | 6.7.4 installer; SHA-256 `a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c` | [6.7.4 release asset](https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe), [7.1.1 release](https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1) | `tooling/packaging/windows/install_inno_setup.ps1` pins this installer and its published digest, and a test asserts both. It is kept by hand at the latest release of the 6.x line: the script carries no `# renovate:` annotation, because the project's release tags mark betas as releases and the installer's file name differs on the 7.x line. |
 
 ## Desktop artifacts recorded on 2026-08-05
 
@@ -295,15 +294,17 @@ and `drift_dev` to exact versions, and `renovate.json` updates `drift`,
 `drift_dev` and `drift_flutter` in one pull request, because the code
 `drift_dev` generates must match the `drift` runtime.
 
-`sqlite3 3.9.4` is one patch release behind `3.9.5`, which was published on
-2026-12-30 after the lock file was last resolved. It is not a deliberate pin.
-
 `cross_file`, `equatable`, `material_color_utilities` and `test_api` are
 transitive packages below their latest stable release; the comparison table
 above names the constraint that holds each one.
 
-Inno Setup is pinned at 6.7.1 while 7.1.1 is the latest stable release. The
-repository records no reason for it.
+Inno Setup is pinned at 6.7.4, the latest release of the 6.x line, while 7.1.1
+is the latest stable release overall. The 7.x line is a deliberate hold: it
+ships the compiler in 64-bit and 32-bit editions under new file names, removes
+`EnableFsRedirection`, sends `ISCC` warnings to standard error and changes
+what a 64-bit Setup may do, so moving to it is a change of its own, checked by
+the installer smoke test, and the installers already released were built on
+6.x.
 
 `ci/analyze-test.sh` runs `dart run build_runner build` without
 `--delete-conflicting-outputs`. `docs/development/uc-04-verification.md` records
