@@ -103,7 +103,7 @@ The [Testing Specification Document](Testing%20Specification%20Document.md) defi
 | Concern | Technology | Version | How it is used |
 | --- | --- | --- | --- |
 | Unit and widget framework | `flutter_test` | `bundled with selected Flutter SDK` | UI, view-model, repository, and widget behavior. |
-| Pure Dart framework | `test` | `latest stable at implementation time` | Domain and orchestration behavior. |
+| Pure Dart framework | `flutter_test` (no separate `test` package is a dependency; `test_api` comes with it) | `bundled with selected Flutter SDK`; `test_api` 0.7.14 in `pubspec.lock` | Domain and orchestration behavior. |
 | Desktop integration framework | `integration_test` | `bundled with selected Flutter SDK` | Windows and Linux end-to-end scenarios. |
 | Coverage | Flutter coverage runner | `bundled with selected Flutter SDK` | Evidence and trend reporting without a fixed percentage gate. |
 | Test doubles | Hand-written fakes behind interfaces | `Dart SDK` | Deterministic replacement of CLIs, Git, GitHub, authentication, time, and updates. |
@@ -130,7 +130,7 @@ The [Testing Specification Document](Testing%20Specification%20Document.md) defi
 | Installed version | `MAESTRO_INSTALLED_VERSION` build define | `stamped by the packaging scripts` |
 | Diagnostics | Maestro bounded diagnostic log (SQLite-backed) | `first-party` |
 | Unit and widget tests | flutter_test | `bundled with selected Flutter SDK` |
-| Dart tests | test | `latest stable at implementation time` |
+| Dart tests | flutter_test (with its transitive test_api; no separate test package) | `bundled with selected Flutter SDK` |
 | Desktop integration tests | integration_test | `bundled with selected Flutter SDK` |
 | OS authentication | Windows Hello / Linux PAM | `operating-system supplied` |
 | Source control | Git | `installed and managed externally` |
