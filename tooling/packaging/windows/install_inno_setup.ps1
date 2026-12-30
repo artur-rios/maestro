@@ -3,9 +3,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '6.7.1'
-$expectedSha256 = '4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0'
-$url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe'
+# Kept by hand: the latest release of the 6.x line, with the digest of its installer. Renovate does not track it
+# (the project's release tags mark betas as releases and name the files differently on each line). The 7.x line
+# changes the compiler's editions and defaults, so moving to it is a change of its own, with the installer smoke test.
+$version = '6.7.4'
+$expectedSha256 = 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c'
+$url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
 $destinationRoot = [IO.Path]::GetFullPath($Destination)
 $download = Join-Path $destinationRoot "innosetup-$version.exe"
 $maxDownloadAttempts = 5

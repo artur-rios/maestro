@@ -11,11 +11,11 @@ void main() {
           'tooling/packaging/windows/install_inno_setup.ps1',
         ).readAsString();
 
-        expect(script, contains('innosetup-6.7.1.exe'));
+        expect(script, contains('innosetup-6.7.4.exe'));
         expect(
           script,
           contains(
-            '4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0',
+            'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c',
           ),
         );
         expect(script, contains('Get-FileHash'));

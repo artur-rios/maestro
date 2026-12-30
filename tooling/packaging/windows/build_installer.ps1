@@ -44,7 +44,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $source 'maestro.exe') -PathType Lea
   throw 'The Windows release bundle is incomplete.'
 }
 if (-not $compiler -or -not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
-  throw 'Inno Setup 6.7.1 compiler is unavailable.'
+  throw 'Inno Setup compiler is unavailable.'
 }
 if ($OutputName -notmatch '^[A-Za-z0-9._-]+$') {
   throw 'Installer output name contains unsupported characters.'

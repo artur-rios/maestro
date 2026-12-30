@@ -26,6 +26,8 @@ document changes first.
 | Package or facility | Version | Used by | Role |
 | --- | --- | --- | --- |
 | **flutter_riverpod** | `latest stable at implementation time` | UI and composition root | Reactive state management and dependency injection. |
+| **material_ui** | `latest stable at implementation time` | UI | The Material widgets, as a package of their own. |
+| **bifrost_ui** | `0.3.0`, the tag `pubspec.yaml` names | UI | Bifrost, the design system Maestro shares with its sibling applications: theme, colours, typefaces and components. A git dependency, not a pub.dev package. |
 | **drift** | `latest stable at implementation time` | Data layer | Type-safe SQLite queries, transactions, streams, and migrations. |
 | **drift_flutter** | `latest stable at implementation time` | Data bootstrap | Native database location and background-isolate integration. |
 | **sqlite3** | `latest stable at implementation time` | Data layer | Native SQLite bindings used by Drift. |
@@ -118,6 +120,8 @@ The [Testing Specification Document](Testing%20Specification%20Document.md) defi
 | Platform | Flutter | `latest stable at implementation time` |
 | Language | Dart | `bundled with selected Flutter SDK` |
 | State management | flutter_riverpod | `latest stable at implementation time` |
+| Widgets | material_ui | `latest stable at implementation time` |
+| Design system | bifrost_ui | `0.3.0` (git tag) |
 | Data access | drift | `latest stable at implementation time` |
 | Data bootstrap | drift_flutter | `latest stable at implementation time` |
 | Database driver | sqlite3 | `latest stable at implementation time` |
