@@ -11,8 +11,8 @@
 # release's assets on GitHub (the asset's digest).
 
 # renovate: datasource=github-releases depName=PowerShell/PowerShell
-POWERSHELL_VERSION=7.7.0
-POWERSHELL_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
+POWERSHELL_VERSION=7.7.1
+POWERSHELL_SHA256=a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb
 
 ensure_pwsh() {
   local directory="${TMPDIR:-/tmp}/powershell-$POWERSHELL_VERSION" work
