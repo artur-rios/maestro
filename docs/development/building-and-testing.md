@@ -75,6 +75,7 @@ Run desktop tests separately because each command owns one native application li
 
 ```powershell
 flutter test integration_test/platform/process_tree_integration_test.dart -d windows
+flutter test integration_test/platform/windows_argument_passing_integration_test.dart -d windows --dart-define=MAESTRO_TEST_DART="$env:FLUTTER_ROOT\bin\cache\dart-sdk\bin\dart.exe"
 flutter test integration_test/foundation_startup_integration_test.dart -d windows
 flutter test integration_test/performance/concurrent_streams_integration_test.dart -d windows
 flutter build windows --release

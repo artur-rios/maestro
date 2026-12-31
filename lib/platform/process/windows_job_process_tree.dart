@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:ffi/ffi.dart';
 import 'package:maestro/platform/process/native_process_tree.dart';
 import 'package:maestro/platform/process/process_supervisor.dart';
+import 'package:maestro/platform/process/windows_command_line.dart';
 import 'package:win32/win32.dart';
 
 const int _jobObjectLimitKillOnJobClose = 0x00002000;
@@ -122,8 +123,20 @@ final class WindowsGatedLaunch {
 final class WindowsGatedProcessLauncher {
   const WindowsGatedProcessLauncher();
 
+  // A program (.exe, .com) is started from a command line Maestro builds
+  // itself (windows_command_line.dart), with this bootstrap's own standard
+  // handles, working directory and environment. Windows PowerShell 5.1's call
+  // operator drops an empty argument and does not escape an embedded quote,
+  // so an argument with an odd number of quotes became several: text Maestro
+  // does not control could add options to git or gh.
+  //
+  // Anything else the name resolves to (a .cmd or .bat file, a PowerShell
+  // script) still goes through the call operator: cmd.exe and PowerShell
+  // split their arguments by rules of their own, which this quoting is not.
   static const String _targetVariable = 'MAESTRO_BOOTSTRAP_TARGET_B64';
   static const String _argumentsVariable = 'MAESTRO_BOOTSTRAP_ARGUMENTS_B64';
+  static const String _commandLineVariable =
+      'MAESTRO_BOOTSTRAP_COMMAND_LINE_B64';
   static const String _gateVariable = 'MAESTRO_BOOTSTRAP_GATE';
   static const String _script = r'''
 $ErrorActionPreference = 'Stop'
@@ -131,12 +144,32 @@ $target = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MAEST
 $argumentsJson = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MAESTRO_BOOTSTRAP_ARGUMENTS_B64))
 $decodedArguments = ConvertFrom-Json -InputObject $argumentsJson
 $targetArguments = @($decodedArguments)
+$commandLine = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MAESTRO_BOOTSTRAP_COMMAND_LINE_B64))
 $gatePath = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MAESTRO_BOOTSTRAP_GATE))
 Remove-Item Env:MAESTRO_BOOTSTRAP_TARGET_B64 -ErrorAction SilentlyContinue
 Remove-Item Env:MAESTRO_BOOTSTRAP_ARGUMENTS_B64 -ErrorAction SilentlyContinue
+Remove-Item Env:MAESTRO_BOOTSTRAP_COMMAND_LINE_B64 -ErrorAction SilentlyContinue
 Remove-Item Env:MAESTRO_BOOTSTRAP_GATE -ErrorAction SilentlyContinue
 while (-not [IO.File]::Exists($gatePath)) { Start-Sleep -Milliseconds 10 }
 Remove-Item -LiteralPath $gatePath -Force -ErrorAction SilentlyContinue
+$program = $null
+if ([IO.Path]::IsPathRooted($target) -and [IO.File]::Exists($target)) {
+  $program = $target
+} else {
+  $found = Get-Command -Name $target -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found -and $found.CommandType -eq 'Application') { $program = $found.Path }
+}
+$extension = ''
+if ($program) { $extension = [IO.Path]::GetExtension($program).ToLowerInvariant() }
+if ($extension -eq '.exe' -or $extension -eq '.com') {
+  $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+  $startInfo.FileName = $program
+  $startInfo.Arguments = $commandLine
+  $startInfo.UseShellExecute = $false
+  $started = [System.Diagnostics.Process]::Start($startInfo)
+  $started.WaitForExit()
+  exit $started.ExitCode
+}
 & $target @targetArguments
 exit $LASTEXITCODE
 ''';
@@ -166,6 +199,9 @@ exit $LASTEXITCODE
         _targetVariable: base64Encode(utf8.encode(request.executable)),
         _argumentsVariable: base64Encode(
           utf8.encode(jsonEncode(request.arguments)),
+        ),
+        _commandLineVariable: base64Encode(
+          utf8.encode(windowsCommandLineArguments(request.arguments)),
         ),
         _gateVariable: base64Encode(utf8.encode(gate.path)),
       };
