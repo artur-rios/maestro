@@ -30,6 +30,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Windows, a program Maestro starts (git, gh, an agent's CLI) receives its arguments exactly as Maestro gave them
+  (#62). They went through Windows PowerShell 5.1, which drops an empty argument and does not escape a double quote
+  inside one, so an argument with an odd number of quotes reached the program as several. A crafted pull request
+  title or model name could that way add options of its own to `git` or `gh`. Maestro now builds the command line
+  itself and starts the program from it. The program's output also reaches Maestro as the program wrote it, no longer
+  re-encoded by PowerShell in the console's code page. A command that is a `.cmd` or `.bat` file, or a PowerShell
+  script, is still started as before.
 - In the light theme, several texts were dark on a dark or crimson background and could hardly be read:
   - the terminal's toolbar: its unselected tabs, the number of terminals and its buttons;
   - error messages at sign-in, on a project, in the workflow editor and in the terminal;
